@@ -513,7 +513,7 @@ function startGame(L){
   cancelAnimationFrame(rafId);
   rafId = requestAnimationFrame(loop);
 }
-function stopGame(){ cancelAnimationFrame(rafId); G = null; window.removeEventListener('resize', layout); }
+function stopGame(){ cancelAnimationFrame(rafId); if (G && G.ro) G.ro.disconnect(); G = null; window.removeEventListener('resize', layout); }
 
 function buildBattle(){
   var L = G.L;
@@ -531,8 +531,9 @@ function buildBattle(){
     '<div class="pill meter"><span class="lab">人類影響</span><div class="bar"><i id="hMeter" style="width:30%"></i></div><button class="ult" id="ult" data-card="u:ult" aria-label="公民科學家移除團隊">🧑‍🔬 移除團隊</button></div>'+
     '<div class="ctrl"><button id="bSpeed" aria-label="兩倍速">⏩</button><button id="bPause" aria-label="暫停">⏸</button></div>'+
    '</div>'+
+   '<div class="tipbar" id="toast" role="status" aria-live="polite">'+IDLE_TIP+'</div>'+
    '<div class="board-area" id="area"><div class="board-wrap"><div class="core" id="core">🏞️ 核心棲地</div><div class="board" id="board"><div class="cells">'+cells+'</div></div></div>'+
-   '<div class="toast" id="toast" hidden></div><div class="banner" id="banner"></div></div>'+
+   '<div class="banner" id="banner"></div></div>'+
    '<div class="rotate-tip">📱 把手機橫放，戰場會更大喔！</div>'+
    '<div class="hand" id="hand">'+handHtml+'</div>'+
   '</div>';
@@ -543,6 +544,8 @@ function buildBattle(){
   }
   layout();
   window.addEventListener('resize', layout);
+  if (window.ResizeObserver) { G.ro = new ResizeObserver(function(){ layout(); }); G.ro.observe(document.getElementById('area')); }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
   document.getElementById('bPause').onclick = function(){ pauseMenu(); };
   document.getElementById('bSpeed').onclick = function(){ G.speed = G.speed===1?2:1; this.classList.toggle('on', G.speed===2); };
   document.querySelectorAll('#hand .card, #ult').forEach(bindCard);
@@ -554,7 +557,7 @@ function layout(){
   var area = document.getElementById('area'); if (!area) return;
   var core = document.getElementById('core');
   var W = area.clientWidth - core.offsetWidth - 4, H = area.clientHeight - 4;
-  var cell = Math.max(24, Math.floor(Math.min(W/9, H/5)));
+  var cell = Math.max(16, Math.floor(Math.min(W/9, H/5)));
   G.cell = cell;
   var board = document.getElementById('board');
   board.style.width = cell*9+'px'; board.style.height = cell*5+'px';
@@ -775,6 +778,7 @@ function floatText(x, r, txt, color){
   b.appendChild(f); setTimeout(function(){ f.remove(); }, 1000);
 }
 
+var IDLE_TIP = '💡 把卡牌拖到格子上部署；放在適合的地形，戰力才是滿的。';
 var toastQ = [], toastBusy = false;
 function tip(msg){
   if (toastQ.indexOf(msg)>=0) return;
@@ -782,8 +786,8 @@ function tip(msg){
 }
 function nextToast(){
   var t = document.getElementById('toast');
-  if (!t || !toastQ.length) { toastBusy=false; if (t) t.hidden = true; return; }
-  toastBusy = true; t.textContent = toastQ.shift(); t.hidden = false;
+  if (!t || !toastQ.length) { toastBusy=false; if (t) { t.textContent = IDLE_TIP; t.classList.remove('on'); } return; }
+  toastBusy = true; t.textContent = toastQ.shift(); t.classList.add('on');
   setTimeout(nextToast, 3800);
 }
 function banner(txt){

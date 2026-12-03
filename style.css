@@ -97,7 +97,7 @@ h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0}
 .sticky-go{position:sticky;bottom:0;padding-block:12px;display:flex;gap:10px;justify-content:space-between;align-items:center;background:linear-gradient(180deg,rgba(227,244,255,0),var(--sky) 40%);flex-wrap:wrap}
 
 /* ---------- battle ---------- */
-#battle{height:100%;display:flex;flex-direction:column;gap:6px;box-sizing:border-box;padding-block:6px 6px;padding-left:max(10px,env(safe-area-inset-left,0px));padding-right:max(10px,env(safe-area-inset-right,0px));user-select:none;-webkit-user-select:none}
+#battle{height:100%;height:100dvh;display:flex;flex-direction:column;gap:6px;box-sizing:border-box;padding-block:6px 6px;padding-left:max(10px,env(safe-area-inset-left,0px));padding-right:max(10px,env(safe-area-inset-right,0px));user-select:none;-webkit-user-select:none}
 .hud{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap}
 .pill{background:var(--paper);border-radius:14px;padding:6px 10px;box-shadow:var(--shadow);display:flex;align-items:center;gap:8px;min-width:0}
 .pill .lab{font-size:11px;color:var(--ink2);font-weight:700;white-space:nowrap}
@@ -121,7 +121,7 @@ h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0}
 .ctrl{display:flex;gap:6px}
 .ctrl button{border:0;background:var(--paper);border-radius:12px;box-shadow:var(--shadow);width:44px;font-size:18px;cursor:pointer}
 .ctrl button.on{background:var(--sun)}
-.board-area{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative}
+.board-area{flex:1;min-height:0;display:flex;align-items:safe center;justify-content:center;position:relative;overflow:hidden}
 .board-wrap{display:flex;align-items:stretch;gap:0;position:relative}
 .core{width:34px;border-radius:14px 0 0 14px;background:linear-gradient(180deg,#B57A3C,#8C5A2B);color:#FFF5D6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-family:var(--display);font-size:13px;writing-mode:vertical-rl;letter-spacing:.2em;box-shadow:inset -4px 0 0 rgba(0,0,0,.12)}
 .core.hit{animation:corehit .4s}
@@ -169,8 +169,8 @@ h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0}
 @keyframes net{from{transform:scale(.3);opacity:0}30%{transform:scale(1.05);opacity:1}to{opacity:0}}
 .rowflash{position:absolute;left:0;right:0;z-index:8;pointer-events:none;animation:rf .8s ease-out forwards}
 @keyframes rf{from{opacity:.9}to{opacity:0}}
-.toast{position:absolute;top:6px;left:50%;transform:translateX(-50%);z-index:20;max-width:min(560px,92%);background:var(--ink);color:#fff;border-radius:14px;padding:10px 14px;font-size:14px;line-height:1.5;box-shadow:0 6px 18px rgba(0,0,0,.25);pointer-events:none;transition:opacity .3s}
-.toast[hidden]{display:none}
+.tipbar{flex:0 0 auto;background:var(--paper);color:var(--ink2);border-radius:12px;padding:6px 12px;font-size:14px;line-height:1.45;min-height:1.45em;box-shadow:var(--shadow);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;transition:background .2s,color .2s}
+.tipbar.on{background:var(--ink);color:#fff}
 .banner{position:absolute;inset:0;display:grid;place-items:center;z-index:15;pointer-events:none}
 .banner span{font-family:var(--display);font-size:clamp(26px,5vw,48px);color:#fff;background:rgba(24,58,43,.8);padding:10px 28px;border-radius:20px;animation:ban 2s ease-out forwards}
 @keyframes ban{0%{transform:scale(.6);opacity:0}15%{transform:scale(1);opacity:1}80%{opacity:1}100%{opacity:0}}
@@ -263,3 +263,26 @@ a{color:var(--sea)}
 .dialog .tabs{flex-wrap:wrap}
 .rotate-tip{display:none;text-align:center;font-size:13px;color:var(--ink2);padding:4px}
 @media (max-width:560px) and (orientation:portrait){.rotate-tip{display:block}}
+
+/* 矮螢幕（手機橫放）：HUD、提示列、手牌都縮小，讓戰場有空間 */
+@media (max-height:520px){
+  #battle{gap:4px;padding-block:4px}
+  .hud{flex-wrap:nowrap;gap:4px}
+  .pill{padding:3px 8px;box-shadow:none}
+  .pill .lab{display:none}
+  .energy{font-size:18px;min-width:40px}
+  .bio,.meter{flex:1 1 0}
+  .bio .val{font-size:14px;min-width:36px}
+  .wave .val{font-size:12px}
+  .ult{padding:4px 6px;font-size:11px}
+  .ctrl button{width:34px;box-shadow:none}
+  .tipbar{font-size:12px;padding:3px 10px;-webkit-line-clamp:1;box-shadow:none}
+  .hand{padding:2px 2px 3px;gap:6px}
+  .card{width:58px;padding:3px 2px;box-shadow:none}
+  .card .tok{width:32px;height:32px;font-size:18px;border-width:2px}
+  .card .nm{font-size:10px}
+  .card .cs{font-size:10px}
+  .card .dots{display:none}
+  .core{width:20px;font-size:9px}
+  .rotate-tip{display:none!important}
+}
