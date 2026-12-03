@@ -4,14 +4,14 @@
  * 這份程式要「綁在」Google 試算表上：打開試算表 → 擴充功能 → Apps Script → 貼上。
  * 第一次使用請執行 setup()，詳細步驟見 docs/DEPLOY.md。
  *
- * 存什麼：學生帳號（暱稱＋4 位數密碼）、各關星等與最高分、每一局的遊玩紀錄、排行榜。
+ * 存什麼：玩家帳號（暱稱＋4 位數密碼）、各關星等與最高分、每一局的遊玩紀錄、排行榜。
  *
  * 防濫用保護（被大量呼叫時盡量不碰試算表，先在快取層擋掉）：
  *  - 全站每分鐘請求上限；超過直接回 busy，不讀寫試算表
  *  - 排行榜與登入權杖都有快取，重複呼叫不會一直讀試算表
  *  - 註冊需要瀏覽器先做一小段運算（proof of work），且每小時有註冊上限
  *  - 同一個暱稱密碼錯 5 次鎖 15 分鐘；全站短時間錯太多次，暫停所有登入 5 分鐘
- *  - 每位學生上傳成績有間隔與次數限制，分數必須跟遊戲規則算得出來的一致
+ *  - 每位玩家上傳成績有間隔與次數限制，分數必須跟遊戲規則算得出來的一致
  *  - 寫入用 tryLock：搶不到鎖就回 busy，不讓請求排隊卡死
  *  - 可設定邀請碼（INVITE_CODE）、一鍵暫停註冊（REGISTER_OPEN=0）或暫停寫入（MAINTENANCE=1）
  *  - 密碼加鹽、加密鑰（PEPPER）多次雜湊後才存，試算表裡看不到密碼
@@ -32,9 +32,9 @@ const LIMITS = {
   loginFailPerName: 5,       // 同一暱稱連續錯幾次就鎖
   lockSeconds: 900,          // 鎖多久（秒）
   loginFailGlobalPerMin: 60, // 全站每分鐘登入失敗上限，超過暫停登入 5 分鐘
-  resultGapSec: 30,          // 同一位學生兩次上傳成績至少間隔幾秒
-  resultPer10Min: 12,        // 每位學生 10 分鐘內最多上傳幾次成績
-  syncPer10Min: 10,          // 每位學生 10 分鐘內最多同步幾次星等
+  resultGapSec: 30,          // 同一位玩家兩次上傳成績至少間隔幾秒
+  resultPer10Min: 12,        // 每位玩家 10 分鐘內最多上傳幾次成績
+  syncPer10Min: 10,          // 每位玩家 10 分鐘內最多同步幾次星等
   minWinSeconds: 120,        // 過關至少要玩幾秒（遊戲內時間）
   maxBodyChars: 4000,        // 單次請求大小上限
   maxPlayRows: 50000,        // 遊玩紀錄最多保留幾列，超過就不再記錄（帳號成績照常更新）
@@ -341,7 +341,7 @@ function cleanupSessions() {
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('島嶼防線')
     .addItem('產生連線連結與 QR 碼', 'menuConnect_')
-    .addItem('重設學生密碼', 'menuResetPin_')
+    .addItem('重設玩家密碼', 'menuResetPin_')
     .addItem('設定邀請碼', 'menuInvite_')
     .addItem('暫停／開放註冊', 'menuToggleRegister_')
     .addItem('立即更新排行榜', 'menuClearBoard_')
@@ -364,12 +364,12 @@ function menuConnect_() {
   const link = p.getProperty('SITE_URL') + '/?c=' + m[1] + (invite ? '&i=' + encodeURIComponent(invite) : '');
   const html = HtmlService.createHtmlOutput(
     '<div style="font-family:sans-serif;text-align:center">' +
-    '<p>把這個連結或 QR 碼給學生。每台裝置打開一次就會記住連線。</p>' +
+    '<p>把這個連結或 QR 碼分享給玩家。每台裝置打開一次就會記住連線。</p>' +
     '<div id="qr" style="display:inline-block"></div>' +
     '<p><b>連線連結</b></p><textarea readonly style="width:100%;height:64px">' + link + '</textarea>' +
     '<p><b>連線碼</b>（不能掃碼時手動輸入）</p><textarea readonly style="width:100%;height:48px">' + m[1] + '</textarea>' +
-    (invite ? '<p style="font-size:13px">這個連結<b>已經包含邀請碼</b>，學生掃描後註冊不用再輸入。換邀請碼後請重新產生連結。</p>' : '<p style="font-size:13px">目前沒有設定邀請碼。設定後再產生一次，連結會自動帶入邀請碼。</p>') +
-    '<p style="color:#a33;font-size:12px">請只分享給自己的學生，不要貼在公開的網站或社群。</p></div>' +
+    (invite ? '<p style="font-size:13px">這個連結<b>已經包含邀請碼</b>，掃描後註冊不用再輸入。換邀請碼後請重新產生連結。</p>' : '<p style="font-size:13px">目前沒有設定邀請碼。設定後再產生一次，連結會自動帶入邀請碼。</p>') +
+    '<p style="color:#a33;font-size:12px">請只分享給要參加的玩家，不要貼在公開的網站或社群。</p></div>' +
     '<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>' +
     '<script>new QRCode(document.getElementById("qr"),{text:' + JSON.stringify(link) + ',width:220,height:220});</script>'
   ).setWidth(420).setHeight(560);
@@ -377,7 +377,7 @@ function menuConnect_() {
 }
 function menuResetPin_() {
   const ui = SpreadsheetApp.getUi();
-  const a = ui.prompt('重設密碼', '請輸入學生的暱稱：', ui.ButtonSet.OK_CANCEL); if (a.getSelectedButton() !== ui.Button.OK) return;
+  const a = ui.prompt('重設密碼', '請輸入玩家的暱稱：', ui.ButtonSet.OK_CANCEL); if (a.getSelectedButton() !== ui.Button.OK) return;
   const name = cleanName_(a.getResponseText()); if (!name) return ui.alert('暱稱格式不對。');
   const sh = sheet_('users'), row = findRow_(sh, U.key, name.toLowerCase()); if (!row) return ui.alert('找不到「' + name + '」。');
   const b = ui.prompt('重設密碼', '請輸入新的 4 位數密碼：', ui.ButtonSet.OK_CANCEL); if (b.getSelectedButton() !== ui.Button.OK) return;
@@ -398,7 +398,7 @@ function menuInvite_() {
 function menuToggleRegister_() {
   const p = props_(), closed = p.getProperty('REGISTER_OPEN') === '0';
   p.setProperty('REGISTER_OPEN', closed ? '1' : '0');
-  SpreadsheetApp.getUi().alert(closed ? '已開放註冊。' : '已暫停註冊，已有帳號的學生仍可登入。');
+  SpreadsheetApp.getUi().alert(closed ? '已開放註冊。' : '已暫停註冊，已有帳號的玩家仍可登入。');
 }
 function menuClearBoard_() {
   CacheService.getScriptCache().remove('board');

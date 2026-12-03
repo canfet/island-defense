@@ -156,7 +156,7 @@ var ERR = {
   bad_name:'暱稱要 1 到 12 個字，只能用中文、英文、數字、空格、- 或 _，不能用符號開頭。',
   bad_pin:'密碼要剛好 4 個數字。',
   name_taken:'這個暱稱已經有人用了，換一個試試看。',
-  bad_invite:'邀請碼不對，請向老師確認。',
+  bad_invite:'邀請碼不對，請向提供連結的管理者確認。',
   bad_login:'暱稱或密碼不對。',
   locked:'密碼錯太多次了，請 15 分鐘後再試。',
   busy:'現在使用的人太多，請稍等一下再試。',
@@ -170,10 +170,10 @@ var ERR = {
   auth:'登入已過期，請重新登入。',
   network:'連不上伺服器，請確認網路。',
   timeout:'伺服器回應太慢，請再試一次。',
-  not_json:'伺服器沒有正常回應，請老師確認 Apps Script 部署的存取權是「所有人」。',
+  not_json:'伺服器沒有正常回應，請管理者確認 Apps Script 部署的存取權是「所有人」。',
   server:'伺服器發生錯誤，請稍後再試。',
   offline:'這台裝置還沒連上雲端。',
-  unknown_action:'伺服器版本太舊，請老師更新 Apps Script 並部署新版本。'
+  unknown_action:'伺服器版本太舊，請管理者更新 Apps Script 並部署新版本。'
 };
 function errMsg(r){ return (r && ERR[r.error]) || (r && r.error ? '發生錯誤（' + r.error + '）' : ERR.network); }
 function proofOfWork(name, prefix){
@@ -316,7 +316,7 @@ function bindAcct(){
   if ((b = document.getElementById('aOut'))) b.onclick = logout;
 }
 function showConnect(){
-  openModal('<h2>連上雲端</h2><p>請老師給你連線連結、QR 碼或連線碼。這台裝置連過一次就會記住。</p>'+
+  openModal('<h2>連上雲端</h2><p>請向管理者索取連線連結、QR 碼或連線碼。這台裝置連過一次就會記住。</p>'+
     '<form id="fConn" class="form"><label for="cCode">連線碼</label><textarea id="cCode" rows="3" autocomplete="off" spellcheck="false" placeholder="貼上連線碼或連線連結"></textarea>'+
     '<div class="err" id="fErr" role="alert"></div>'+
     '<div class="row-actions"><button class="btn primary" type="submit" id="cGo">連線</button><button class="btn" type="button" id="mX">取消</button></div></form>');
@@ -338,8 +338,8 @@ function showAuth(mode){
     (reg?'<p style="color:var(--ink2);font-size:14px">暱稱請不要用真實全名。密碼是 4 個數字，請記好。</p>':'')+
     '<form id="fAuth" class="form"><label for="aName">暱稱</label><input id="aName" maxlength="12" autocomplete="username" required>'+
     '<label for="aPin">4 位數密碼</label><input id="aPin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="'+(reg?'new-password':'current-password')+'" type="password" required>'+
-    '<div id="invWrap" hidden><label for="aInv">邀請碼（請問老師）</label><input id="aInv" autocomplete="off"></div>'+
-    (reg && lsGet('island-invite') ? '<p class="up" id="invNote">✓ 已經從老師的連結帶入邀請碼</p>' : '')+
+    '<div id="invWrap" hidden><label for="aInv">邀請碼</label><input id="aInv" autocomplete="off"></div>'+
+    (reg && lsGet('island-invite') ? '<p class="up" id="invNote">✓ 已經從連線連結帶入邀請碼</p>' : '')+
     '<div class="err" id="fErr" role="alert"></div>'+
     '<div class="row-actions"><button class="btn primary" type="submit" id="aGo">'+(reg?'註冊':'登入')+'</button><button class="btn" type="button" id="mX">取消</button>'+
     '<button class="btn small" type="button" id="aSwap" style="margin-left:auto">'+(reg?'已經有帳號？登入':'還沒有帳號？註冊')+'</button></div></form>');
@@ -1109,7 +1109,7 @@ function boot(){
     connectWith(url).then(function(okk){
       showHome();
       if (okk) { keepCodeInUrl(); if (!SESSION) showAuth(lsGet('island-invite') ? 'register' : 'login'); }
-      else tipHome('連線連結無法使用，請向老師確認。');
+      else tipHome('連線連結無法使用，請向管理者確認。');
     });
     return;
   }
