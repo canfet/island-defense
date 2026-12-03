@@ -20,7 +20,7 @@ export function loadBackend(opts = {}) {
         findNext() { for (let i = r - 1; i < r - 1 + nr; i++) if (rows[i] && String(rows[i][c - 1]) === h) return { getRow: () => i + 1 }; return null; },
       }),
     });
-    return { name, rows, getLastRow: () => rows.length, getMaxRows: () => Math.max(1000, rows.length), getRange: range,
+    return { name, rows, getLastRow: () => rows.length, getLastColumn: () => rows.reduce((m, x) => Math.max(m, x ? x.length : 0), 0), getMaxRows: () => Math.max(1000, rows.length), getRange: range,
       appendRow: (a) => rows.push(a.slice()), deleteRow: (r) => rows.splice(r - 1, 1), setFrozenRows() {}, getName: () => name };
   };
   const ss = {

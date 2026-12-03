@@ -27,7 +27,7 @@ test('註冊、登入、讀取進度；密碼不會以明文存在試算表', ()
   B.tick(1000);
   assert.equal(reg(B).error, 'name_taken');
   const l = B.post({ action: 'login', name: '小明', pin: '1234' });
-  assert.equal(l.ok, true); assert.deepEqual(l.stars, [0, 0, 0]);
+  assert.equal(l.ok, true); assert.deepEqual(l.stars, [0, 0, 0, 0]);
   assert.equal(B.post({ action: 'load', token: l.token }).profile.name, '小明');
 });
 
@@ -65,7 +65,7 @@ test('上傳成績：更新星等、最高分、遊玩紀錄', () => {
   const B = loadBackend();
   const t = reg(B).token;
   const r = B.post({ action: 'result', token: t, ...win(1) });
-  assert.equal(r.ok, true); assert.deepEqual(r.stars, [3, 0, 0]); assert.equal(r.best[0], 1420);
+  assert.equal(r.ok, true); assert.deepEqual(r.stars, [3, 0, 0, 0]); assert.equal(r.best[0], 1420);
   assert.equal(B.books['遊玩紀錄'].rows.length, 2);
 });
 
@@ -107,8 +107,8 @@ test('排行榜只列過關最高分，並有快取', () => {
 test('sync 只會讓星等變多，且不能跳關', () => {
   const B = loadBackend();
   const t = reg(B).token;
-  assert.deepEqual(B.post({ action: 'sync', token: t, stars: [2, 0, 3] }).stars, [2, 0, 0]);
-  assert.deepEqual(B.post({ action: 'sync', token: t, stars: [1, 1, 0] }).stars, [2, 1, 0]);
+  assert.deepEqual(B.post({ action: 'sync', token: t, stars: [2, 0, 3, 1] }).stars, [2, 0, 0, 0]);
+  assert.deepEqual(B.post({ action: 'sync', token: t, stars: [1, 1, 0] }).stars, [2, 1, 0, 0]);
 });
 
 test('假權杖查一次後就被快取擋下', () => {
@@ -141,4 +141,28 @@ test('太大的請求、壞掉的 JSON、維護模式', () => {
 test('寫入鎖搶不到時回 busy，不會卡住', () => {
   const B = loadBackend({ lockFails: true });
   assert.equal(reg(B).error, 'busy');
+});
+
+test('第 4 關：成績存在新加的欄位，排行榜有 4 個分頁', () => {
+  const B = loadBackend();
+  const t = reg(B).token;
+  for (let lv = 1; lv <= 4; lv++) { const r = B.post({ action: 'result', token: t, ...win(lv) }); assert.equal(r.ok, true, 'level ' + lv); B.tick(31000); }
+  const row = B.books['帳號'].rows[1];
+  assert.equal(row[15], 3); assert.equal(row[16], 1420);
+  const l = B.post({ action: 'login', name: '小明', pin: '1234' });
+  assert.deepEqual(l.stars, [3, 3, 3, 3]); assert.equal(l.best[3], 1420);
+  B.tick(61000);
+  const b = B.post({ action: 'board' });
+  assert.equal(b.boards.length, 4); assert.equal(b.boards[3][0].score, 1420);
+});
+
+test('舊版試算表（只有 15 欄）跑 setup 會補上第 4 關的欄位，舊帳號照常使用', () => {
+  const B = loadBackend();
+  const t = reg(B).token;
+  const sh = B.books['帳號'];
+  sh.rows[0] = sh.rows[0].slice(0, 15); sh.rows[1] = sh.rows[1].slice(0, 15);
+  B.ctx.setup();
+  assert.equal(sh.rows[0][15], '第4關星等'); assert.equal(sh.rows[0][16], '第4關最高分');
+  assert.equal(sh.rows[1][1], '小明');
+  assert.deepEqual(B.post({ action: 'load', token: t }).stars, [0, 0, 0, 0]);
 });

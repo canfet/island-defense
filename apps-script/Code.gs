@@ -18,13 +18,17 @@
  */
 
 const SHEETS = {
-  users: { name: '帳號', headers: ['帳號ID', '暱稱', '暱稱索引', '鹽', '密碼雜湊', '建立時間', '最後登入', '第1關星等', '第2關星等', '第3關星等', '第1關最高分', '第2關最高分', '第3關最高分', '遊玩次數', '更新時間'], text: 5 },
+  users: { name: '帳號', headers: ['帳號ID', '暱稱', '暱稱索引', '鹽', '密碼雜湊', '建立時間', '最後登入', '第1關星等', '第2關星等', '第3關星等', '第1關最高分', '第2關最高分', '第3關最高分', '遊玩次數', '更新時間', '第4關星等', '第4關最高分'], text: 5 },
   sessions: { name: '登入紀錄', headers: ['權杖雜湊', '帳號ID', '建立時間', '到期時間'], text: 2 },
   plays: { name: '遊玩紀錄', headers: ['時間', '帳號ID', '暱稱', '關卡', '結果', '星等', '生物多樣性', '存活原生種', '分數', '遊戲秒數'], text: 3 },
 };
 const U = { id: 0, name: 1, key: 2, salt: 3, hash: 4, created: 5, last: 6, star1: 7, best1: 10, plays: 13, updated: 14 };
-const UCOLS = 15;
-const LEVELS = 3;
+const UCOLS = 17;
+const LEVELS = 4;
+// 第 1～3 關的欄位在前面；第 4 關是後來加的，接在「更新時間」後面，舊資料不用搬
+const SC = i => i < 3 ? U.star1 + i : 15;
+const BC = i => i < 3 ? U.best1 + i : 16;
+const ZEROS = () => Array.from({ length: LEVELS }, () => 0);
 
 const LIMITS = {
   globalPerMin: 600,         // 全站每分鐘最多請求數
@@ -115,10 +119,10 @@ function register_(r) {
     if (findRow_(sh, U.key, key)) { id = null; return; }
     id = 'u' + Utilities.getUuid().replace(/-/g, '').slice(0, 15);
     const salt = Utilities.getUuid(), now = new Date();
-    sh.appendRow([id, name, key, salt, hashPin_(pin, salt), now, now, 0, 0, 0, 0, 0, 0, 0, now]);
+    sh.appendRow([id, name, key, salt, hashPin_(pin, salt), now, now, 0, 0, 0, 0, 0, 0, 0, now, 0, 0]);
   });
   if (!id) return err_('name_taken');
-  return ok_({ token: newSession_(id), profile: { id: id, name: name }, stars: [0, 0, 0], best: [0, 0, 0] });
+  return ok_({ token: newSession_(id), profile: { id: id, name: name }, stars: ZEROS(), best: ZEROS() });
 }
 
 function login_(r) {
@@ -154,16 +158,15 @@ function sync_(r) {
   const uid = auth_(r.token); if (!uid) return err_('auth');
   if (!rateOk_('y:' + uid, LIMITS.syncPer10Min, 600)) return err_('slow_down');
   if (!Array.isArray(r.stars)) return err_('bad_data');
-  const want = [0, 1, 2].map(i => clampInt_(r.stars[i], 0, 3, 0));
+  const want = ZEROS().map((_, i) => clampInt_(r.stars[i], 0, 3, 0));
   let payload;
   withLock_(() => {
     const sh = sheet_('users'), row = findRow_(sh, U.id, uid); if (!row) return;
     const v = sh.getRange(row, 1, 1, UCOLS).getValues()[0];
-    const merged = [0, 1, 2].map(i => Math.max(Number(v[U.star1 + i]) || 0, want[i]));
+    const merged = want.map((w, i) => Math.max(Number(v[SC(i)]) || 0, w));
     // 不能跳關：前一關沒有星，後一關也不能有
     for (let i = 1; i < LEVELS; i++) if (!merged[i - 1]) merged[i] = 0;
-    sh.getRange(row, U.star1 + 1, 1, 3).setValues([merged]);
-    merged.forEach((s, i) => { v[U.star1 + i] = s; });
+    merged.forEach((s, i) => { if ((Number(v[SC(i)]) || 0) !== s) sh.getRange(row, SC(i) + 1).setValue(s); v[SC(i)] = s; });
     payload = userPayload_(v);
   });
   return payload ? ok_(payload) : err_('auth');
@@ -183,14 +186,14 @@ function result_(r) {
     const sh = sheet_('users'), row = findRow_(sh, U.id, uid); if (!row) return;
     const v = sh.getRange(row, 1, 1, UCOLS).getValues()[0];
     const i = g.level - 1;
-    if (i > 0 && !(Number(v[U.star1 + i - 1]) > 0)) { locked = true; return; }
-    const stars = Math.max(Number(v[U.star1 + i]) || 0, g.stars);
-    const best = g.win ? Math.max(Number(v[U.best1 + i]) || 0, g.score) : (Number(v[U.best1 + i]) || 0);
+    if (i > 0 && !(Number(v[SC(i - 1)]) > 0)) { locked = true; return; }
+    const stars = Math.max(Number(v[SC(i)]) || 0, g.stars);
+    const best = g.win ? Math.max(Number(v[BC(i)]) || 0, g.score) : (Number(v[BC(i)]) || 0);
     const plays = (Number(v[U.plays]) || 0) + 1, now = new Date();
-    sh.getRange(row, U.star1 + i + 1).setValue(stars);
-    sh.getRange(row, U.best1 + i + 1).setValue(best);
+    sh.getRange(row, SC(i) + 1).setValue(stars);
+    sh.getRange(row, BC(i) + 1).setValue(best);
     sh.getRange(row, U.plays + 1, 1, 2).setValues([[plays, now]]);
-    v[U.star1 + i] = stars; v[U.best1 + i] = best; v[U.plays] = plays;
+    v[SC(i)] = stars; v[BC(i)] = best; v[U.plays] = plays;
     const ps = sheet_('plays');
     if (ps.getLastRow() < LIMITS.maxPlayRows) ps.appendRow([now, uid, v[U.name], g.level, g.win ? '過關' : '失敗', g.stars, g.bio, g.alive, g.score, g.dur]);
     payload = userPayload_(v);
@@ -222,19 +225,19 @@ function logout_(r) {
 
 function userPayload_(v) {
   const n = i => Number(v[i]) || 0;
-  return { profile: { id: v[U.id], name: v[U.name] }, stars: [n(U.star1), n(U.star1 + 1), n(U.star1 + 2)], best: [n(U.best1), n(U.best1 + 1), n(U.best1 + 2)] };
+  return { profile: { id: v[U.id], name: v[U.name] }, stars: ZEROS().map((_, i) => n(SC(i))), best: ZEROS().map((_, i) => n(BC(i))) };
 }
 
 /* ================= 排行榜 ================= */
 function board_() {
   const cache = CacheService.getScriptCache(), hit = cache.get('board');
   if (hit) return JSON.parse(hit);
-  const sh = sheet_('users'), n = sh.getLastRow() - 1, boards = [[], [], []];
+  const sh = sheet_('users'), n = sh.getLastRow() - 1, boards = ZEROS().map(() => []);
   if (n > 0) {
     const vals = sh.getRange(2, 1, n, UCOLS).getValues();
     for (let i = 0; i < LEVELS; i++) {
-      boards[i] = vals.filter(v => Number(v[U.best1 + i]) > 0)
-        .map(v => ({ name: String(v[U.name]), score: Number(v[U.best1 + i]), stars: Number(v[U.star1 + i]) || 0 }))
+      boards[i] = vals.filter(v => Number(v[BC(i)]) > 0)
+        .map(v => ({ name: String(v[U.name]), score: Number(v[BC(i)]), stars: Number(v[SC(i)]) || 0 }))
         .sort((a, b) => b.score - a.score).slice(0, LIMITS.boardSize);
     }
   }
@@ -319,6 +322,9 @@ function setup() {
     if (sh.getLastRow() === 0) {
       sh.getRange(1, 1, 1, def.headers.length).setValues([def.headers]).setFontWeight('bold').setBackground('#D9F2E1');
       sh.setFrozenRows(1);
+    } else if (sh.getLastColumn() < def.headers.length) {
+      // 舊版試算表：補上新增的欄位標題（例如第 4 關），原本的資料不動
+      sh.getRange(1, 1, 1, def.headers.length).setValues([def.headers]).setFontWeight('bold').setBackground('#D9F2E1');
     }
     sh.getRange(2, 1, sh.getMaxRows() - 1, def.text).setNumberFormat('@');
   });

@@ -3,10 +3,10 @@
 
 /* =================== DATA =================== */
 var TERR = {
-  canopy:{name:'樹冠層', c:'var(--t-canopy)'},
-  forest:{name:'淺山林地', c:'var(--t-forest)'},
-  farm:{name:'草澤農田', c:'var(--t-farm)'},
-  wet:{name:'濕地水域', c:'var(--t-wet)'}
+  canopy:{name:'樹冠層', c:'var(--t-canopy)', ic:'🌳'},
+  forest:{name:'淺山林地', c:'var(--t-forest)', ic:'🌲'},
+  farm:{name:'草澤農田', c:'var(--t-farm)', ic:'🌾'},
+  wet:{name:'濕地水域', c:'var(--t-wet)', ic:'💧'}
 };
 
 var NATIVES = {
@@ -19,9 +19,16 @@ var NATIVES = {
   snake:{name:'草花蛇', emoji:'🐍', cost:75, cd:10, terr:['farm'], hp:400, kind:'melee', dmg:20, every:1, reach:0.9, skill:'本土巡邏', desc:'近身持續攻擊，很耐打。咬到海蟾蜍會中毒。'},
   fish:{name:'苦花', emoji:'🐟', cost:75, cd:10, terr:['wet'], hp:120, kind:'aura', skill:'純淨指標', desc:'周圍 8 格的夥伴攻擊 +50%。水被污染就失效。'},
   frog:{name:'台北樹蛙', emoji:'🐸', cost:50, cd:7, terr:['wet','farm'], hp:120, kind:'shoot', dmg:12, every:2, slow:true, pc:'#BFF0FF', skill:'純淨指標', desc:'吐泡泡讓敵人變慢。水被污染就停工。'},
+  bear:{name:'台灣黑熊', emoji:'🐻', fx:'f-black', cost:150, cd:25, terr:['forest','canopy'], hp:1400, kind:'melee', dmg:45, every:1.5, reach:0.9, skill:'山林巨盾', desc:'超級耐打的坦克，近身拍擊。適合擋在最前面。'},
+  pangolin:{name:'穿山甲', emoji:'🦔', fx:'f-pangolin', cost:75, cd:15, terr:['forest','farm'], hp:600, kind:'melee', dmg:15, every:1, reach:0.9, armor:.5, antEater:true, skill:'挖洞防禦', desc:'受到的傷害減半，一口吃掉紅火蟻。怕遊蕩犬貓！'},
+  macaque:{name:'台灣獼猴', emoji:'🐒', cost:100, cd:10, terr:['canopy','forest'], hp:220, kind:'shoot', dmg:14, every:1, pc:'#F2A541', skill:'連續投擲', desc:'丟果實的快速射手，每秒攻擊一次。'},
+  mikado:{name:'帝雉', emoji:'🐓', fx:'f-mikado', cost:75, cd:12, terr:['forest','canopy'], hp:200, kind:'heal', heal:10, skill:'山林守望', desc:'不攻擊，讓周圍 8 格的夥伴每秒回復 10 點生命。'},
+  owl:{name:'領角鴞', emoji:'🦉', cost:125, cd:15, terr:['canopy','forest'], hp:180, kind:'snipe', dmg:50, every:3, skill:'夜間偵察', desc:'每 3 秒狙擊上下 3 列中跑最前面的外來種，被標記的敵人多受 30% 傷害。挖洞的也逃不掉。'},
+  moltrechti:{name:'莫氏樹蛙', emoji:'🐸', fx:'f-molt', cost:50, cd:7, terr:['forest','wet'], hp:120, kind:'shoot', dmg:12, every:2, slow:true, pc:'#D8FFC2', skill:'泡沫巢', desc:'在林地也能工作的樹蛙，泡泡讓敵人變慢。水被污染就停工。'},
+  paradise:{name:'台灣鬥魚', emoji:'🐠', cost:50, cd:10, terr:['wet','farm'], hp:150, kind:'guard', skill:'泡泡護盾', desc:'周圍 8 格的夥伴受到的傷害 −30%。水被污染就失效。'},
+  salmon:{name:'櫻花鉤吻鮭', emoji:'🐟', fx:'f-salmon', cost:100, cd:20, terr:['wet'], hp:100, kind:'salmon', skill:'國寶魚', desc:'水乾淨時，同一列所有夥伴攻擊 +40%。水被污染會一直掉血。'},
   wuto:{name:'烏頭翁', emoji:'🐦', fx:'f-wuto', cost:0, cd:0, terr:['canopy','forest'], hp:150, kind:'indicator', every:10, amt:15, skill:'基因危機', desc:'花東的指標特有種。白頭翁靠近 10 秒就會被雜交同化。點牠可以暫時遷徙。'}
 };
-var DECKABLE = ['barbet','spoonbill','magpie','egret','leopard','turtle','snake','fish','frog'];
 
 var SKILLS = {
   trap:{name:'陷阱籠', emoji:'🪤', cost:75, cd:15, target:'cell', desc:'安全移除 1 隻外來種，海蟾蜍也不會反傷。'},
@@ -32,22 +39,28 @@ var SKILLS = {
 var ENEMIES = {
   myna:{name:'白尾八哥', emoji:'🐦', fx:'f-black', hp:120, spd:.45, dps:10, breach:5, terr:['canopy','forest','farm'], clone:12, tip:'白尾八哥會複製分身，還會搶五色鳥的樹洞！'},
   robin:{name:'白腰鵲鴝', emoji:'🐦', fx:'f-robin', hp:150, spd:.35, dps:8, breach:5, terr:['canopy','forest','farm'], tip:'白腰鵲鴝的鳴唱會讓附近 2 格的原生種攻擊變慢。'},
-  dog:{name:'遊蕩犬貓', emoji:['🐕','🐈'], hp:240, spd:.4, dps:25, breach:10, terr:['forest','farm'], tip:'遊蕩犬貓對石虎造成雙倍傷害，石虎別正面硬碰！'},
-  iguana:{name:'綠鬣蜥', emoji:'🦎', hp:450, spd:.25, dps:30, breach:12, terr:['farm','forest'], tip:'綠鬣蜥皮超厚，還會拆掉斑龜防線。用移除團隊對付牠！'},
+  dog:{name:'遊蕩犬貓', emoji:['🐕','🐈'], hp:240, spd:.4, dps:25, breach:10, terr:['forest','farm'], vs:{leopard:2, pangolin:2}, tip:'遊蕩犬貓對石虎和穿山甲造成雙倍傷害，別正面硬碰！'},
+  iguana:{name:'綠鬣蜥', emoji:'🦎', hp:450, spd:.25, dps:30, breach:12, terr:['farm','forest'], vs:{turtle:2}, tip:'綠鬣蜥皮超厚，還會拆掉斑龜防線。用移除團隊對付牠！'},
   slider:{name:'巴西龜', emoji:'🐢', fx:'f-slider', hp:350, spd:.2, dps:15, breach:10, terr:['wet','farm'], split:15, tip:'巴西龜活太久會分裂，要早點處理。'},
   ant:{name:'紅火蟻', emoji:'🐜', fx:'f-ant', hp:40, spd:.6, dps:6, breach:3, terr:['farm','forest'], group:3, tip:'紅火蟻一次來一群，速度很快！'},
   snail:{name:'福壽螺', emoji:'🐌', hp:120, spd:.15, dps:5, breach:5, terr:['wet'], pollute:true, tip:'福壽螺污染整列水域：苦花、樹蛙失效，琵鷺停產。快用淨溪行動！'},
   pleco:{name:'琵琶鼠魚', emoji:'🐟', fx:'f-pleco', hp:160, spd:.25, dps:5, breach:5, terr:['wet'], pollute:true, eggs:true, tip:'琵琶鼠魚吃魚卵，牠還活著時所有卡牌冷卻變慢。'},
   ibis:{name:'埃及聖䴉', emoji:'🦩', fx:'f-ibis', hp:250, spd:.4, dps:15, breach:10, terr:['wet','farm'], hunger:true, tip:'埃及聖䴉會搶光食物，讓同一列 2 格內的黑面琵鷺與小白鷺餓到停工。'},
   toad:{name:'海蟾蜍', emoji:'🐸', fx:'f-toad', hp:200, spd:.25, dps:10, breach:10, terr:['farm','wet','forest'], poison:60, tip:'海蟾蜍有毒！石虎和草花蛇咬牠會受傷，改用遠程攻擊或陷阱籠。'},
-  bullfrog:{name:'美國牛蛙', emoji:'🐸', fx:'f-bull', hp:260, spd:.3, dps:15, breach:10, terr:['wet','farm'], eats:'frog', tip:'美國牛蛙會一口吞掉台北樹蛙！'},
-  snakehead:{name:'泰國鱧', emoji:'🐟', fx:'f-snakehead', hp:260, spd:.35, dps:20, breach:10, terr:['wet'], eats:'fish', tip:'泰國鱧會直接吃掉苦花！'},
+  bullfrog:{name:'美國牛蛙', emoji:'🐸', fx:'f-bull', hp:260, spd:.3, dps:15, breach:10, terr:['wet','farm'], eats:['frog','moltrechti'], tip:'美國牛蛙會一口吞掉台北樹蛙和莫氏樹蛙！'},
+  snakehead:{name:'泰國鱧', emoji:'🐟', fx:'f-snakehead', hp:260, spd:.35, dps:20, breach:10, terr:['wet'], eats:['fish','salmon'], tip:'泰國鱧會直接吃掉苦花和櫻花鉤吻鮭！'},
+  skink:{name:'多線南蜥', emoji:'🦎', fx:'f-skink', hp:160, spd:.4, dps:10, breach:5, terr:['farm','forest'], clone:14, tip:'多線南蜥繁殖很快，活太久會多出一隻！'},
+  brownfrog:{name:'斑腿樹蛙', emoji:'🐸', fx:'f-brownfrog', hp:120, spd:.35, dps:8, breach:5, terr:['wet','farm','forest'], vs:{frog:3, moltrechti:3}, tip:'斑腿樹蛙會排擠本土樹蛙，對台北樹蛙、莫氏樹蛙造成 3 倍傷害！'},
+  kaloula:{name:'亞洲錦蛙', emoji:'🐸', fx:'f-kaloula', hp:180, spd:.3, dps:8, breach:5, terr:['farm','wet'], burrow:true, tip:'亞洲錦蛙會鑽進土裡躲攻擊！領角鴞和陷阱籠抓得到牠。'},
+  snapper:{name:'擬鱷龜', emoji:'🐢', fx:'f-snapper', hp:550, spd:.15, dps:30, breach:15, terr:['wet'], vs:{fish:2, paradise:2, salmon:2}, tip:'擬鱷龜咬力超強，會咬傷水裡的魚！用斑龜擋住，再集中火力。'},
+  anole:{name:'沙氏變色蜥', emoji:'🦎', fx:'f-anole', hp:90, spd:.55, dps:6, breach:3, terr:['canopy','forest','farm'], group:2, tip:'沙氏變色蜥兩隻一組衝很快，樹上也會爬！'},
   hwt:{name:'白頭翁', emoji:'🐦', fx:'f-white', hp:100, spd:.4, dps:5, breach:3, terr:['canopy','forest','farm'], hybrid:true, tip:'白頭翁靠近烏頭翁 10 秒就會雜交！點一下烏頭翁讓牠暫時遷徙。'}
 };
 
 var LEVELS = [
   {id:1, name:'北部淺山・新手巡守', region:'北部淺山', rows:['canopy','forest','forest','farm','wet'],
    intro:'淺山是石虎與藍鵲的家，但白尾八哥、紅火蟻和福壽螺已經溜進來了。',
+   pool:['barbet','spoonbill','magpie','egret','leopard','turtle','snake','frog','pangolin','macaque','owl','paradise'],
    rec:{natives:['barbet','magpie','spoonbill','turtle','snake','leopard','egret'], skills:['trap','clean']},
    recText:'建議：先放五色鳥、黑面琵鷺賺能量，再用兩隻相鄰的藍鵲守林地。',
    waves:[
@@ -55,32 +68,45 @@ var LEVELS = [
      {dur:35, list:[['myna',3],['snail',2],['dog',1]]},
      {dur:40, event:'feed', list:[['iguana',1],['dog',2],['ant',2],['myna',3]]}
    ],
-   unlock:['barbet','magpie','leopard','snake','turtle','spoonbill','myna','ant','snail','iguana','dog']},
+   unlock:['barbet','magpie','leopard','snake','turtle','spoonbill','pangolin','macaque','owl','paradise','myna','ant','snail','iguana','dog']},
   {id:2, name:'西南濕地・七股河口', region:'西南濕地', rows:['forest','farm','wet','wet','wet'],
    intro:'黑面琵鷺來河口過冬，卻遇上埃及聖䴉搶食、海蟾蜍和牛蛙在水邊埋伏。',
-   rec:{natives:['spoonbill','egret','fish','frog','turtle','snake','magpie'], skills:['trap','clean']},
+   pool:['spoonbill','egret','fish','frog','turtle','snake','magpie','paradise','owl','macaque','pangolin'],
+   rec:{natives:['spoonbill','egret','fish','paradise','turtle','snake','magpie'], skills:['trap','clean']},
    recText:'建議：海蟾蜍有毒，近戰別硬碰，帶陷阱籠；福壽螺和琵琶鼠魚用淨溪行動清掉。',
    waves:[
-     {dur:30, list:[['snail',3],['pleco',2],['slider',1]]},
-     {dur:35, list:[['ibis',3],['bullfrog',2],['toad',2]]},
-     {dur:40, event:'release', drop:[['ibis',2],['snakehead',2]], list:[['toad',3],['slider',2],['iguana',2]]}
+     {dur:30, list:[['snail',3],['pleco',2],['slider',1],['kaloula',1]]},
+     {dur:35, list:[['ibis',3],['bullfrog',2],['toad',2],['skink',1]]},
+     {dur:40, event:'release', drop:[['ibis',2],['snakehead',2]], list:[['toad',2],['slider',1],['snapper',1],['kaloula',1],['iguana',1]]}
    ],
-   unlock:['egret','fish','frog','pleco','slider','ibis','bullfrog','toad','snakehead']},
+   unlock:['egret','fish','frog','pleco','slider','ibis','bullfrog','toad','snakehead','kaloula','skink','snapper']},
   {id:3, name:'花東縱谷・烏頭翁保衛戰', region:'花東縱谷', rows:['canopy','canopy','forest','farm','wet'],
    intro:'烏頭翁只住在台灣東部和南端。被帶到東部的白頭翁正在靠近，別讓牠們混在一起！',
    indicators:[[0,1],[1,1],[2,1]],
+   pool:['barbet','magpie','leopard','turtle','snake','egret','spoonbill','macaque','owl','moltrechti','pangolin'],
    rec:{natives:['barbet','magpie','leopard','turtle','snake','egret','spoonbill'], skills:['trap','lamp']},
    recText:'建議：烏頭翁全部被同化就輸了。白頭翁靠近時點烏頭翁暫時遷徙，用巡守燈定住牠們。',
    waves:[
-     {dur:30, list:[['hwt',3],['myna',3]]},
-     {dur:35, list:[['robin',3],['hwt',3],['dog',2],['toad',1]]},
-     {dur:40, event:'feed', list:[['iguana',3],['dog',3],['hwt',4],['robin',2],['toad',2]]}
+     {dur:30, list:[['hwt',3],['myna',2],['anole',1]]},
+     {dur:35, list:[['robin',3],['hwt',3],['dog',2],['brownfrog',2]]},
+     {dur:40, event:'feed', list:[['iguana',2],['dog',3],['hwt',4],['robin',2],['anole',1],['brownfrog',2]]}
    ],
-   unlock:['wuto','hwt','robin']}
+   unlock:['wuto','hwt','robin','moltrechti','anole','brownfrog']},
+  {id:4, name:'雪霸・七家灣溪', region:'雪霸高山', rows:['canopy','canopy','forest','forest','wet'],
+   intro:'冰涼的七家灣溪是櫻花鉤吻鮭的家，台灣黑熊和帝雉也住在這片山林。外來種跟著人和貨物一路爬上山了！',
+   pool:['barbet','magpie','macaque','owl','bear','mikado','moltrechti','salmon','fish'], startEnergy:125,
+   rec:{natives:['barbet','magpie','macaque','bear','mikado','salmon','moltrechti','owl'], skills:['trap','lamp']},
+   recText:'建議：黑熊擋在前排、帝雉放在牠旁邊幫忙回血；櫻花鉤吻鮭讓溪流那一列火力大增，記得在溪裡放莫氏樹蛙一起守。',
+   waves:[
+     {dur:30, list:[['anole',2],['myna',1],['brownfrog',1]]},
+     {dur:35, list:[['dog',2],['brownfrog',2],['robin',2],['anole',1]]},
+     {dur:40, event:'feed', list:[['dog',2],['myna',2],['brownfrog',2],['anole',2],['robin',1]]}
+   ],
+   unlock:['bear','mikado','salmon']}
 ];
 
 var EVENTS = {
-  feed:{title:'人類活動事件：隨意餵食流浪動物', body:'有人在山邊餵食流浪犬貓，牠們聚集變多，接下來 20 秒進入狂暴狀態，移動與攻擊都加速。', tip:'對策：把脆弱的石虎撤回避戰，用斑龜擋路、用遠程攻擊。', real:'真實世界裡，遊蕩犬貓會攻擊石虎、穿山甲等野生動物。不餵食流浪動物、帶毛孩出門要繫繩，就是在保護牠們。'},
+  feed:{title:'人類活動事件：隨意餵食流浪動物', body:'有人在山邊餵食流浪犬貓，牠們聚集變多，接下來 20 秒進入狂暴狀態，移動與攻擊都加速。', tip:'對策：把脆弱的動物撤回避戰，用斑龜、黑熊這類耐打的夥伴擋路，再用遠程攻擊。', real:'真實世界裡，遊蕩犬貓會攻擊石虎、穿山甲等野生動物。不餵食流浪動物、帶毛孩出門要繫繩，就是在保護牠們。'},
   release:{title:'人類活動事件：不當宗教放生', body:'有人在河口放生大量埃及聖䴉與泰國鱧！地圖中央會出現閃爍的空降點，3 秒後牠們就會出現。', tip:'對策：馬上在空降點周圍補上防禦單位。', real:'真實世界裡，放生外來動物會讓牠們在野外繁殖、搶走原生動物的食物與家。愛護生命，請不要放生。'}
 };
 
@@ -95,6 +121,14 @@ var CODEX = {
   snake:{sci:'Fowlea flavipunctata', tag:'台灣原生種', hab:'水田、池塘與溝渠旁', fact:'草花蛇常在水邊捕捉青蛙和小魚，是農田生態系的一份子。遇到牠請保持距離，讓牠自己離開。'},
   fish:{sci:'Onychostoma barbatulum', tag:'台灣特有種', hab:'乾淨、清涼的溪流中上游', fact:'苦花（台灣鏟頜魚）用嘴巴刮石頭上的藻類吃，石頭上會留下一道道刮痕。有苦花的溪，代表水質很乾淨。'},
   frog:{sci:'Zhangixalus taipeianus', tag:'台灣特有種', hab:'北部低海拔的水田、草澤與樹林', fact:'台北樹蛙在冬天繁殖，會把卵產在白色泡沫做成的卵塊裡，保護寶寶不被曬乾。'},
+  bear:{sci:'Ursus thibetanus formosanus', tag:'台灣特有亞種・瀕臨絕種保育類', hab:'中央山脈海拔 1000～3500 公尺的森林', fact:'台灣黑熊超過八成的食物是植物，也很愛蜂蜜和蜂蛹。胸前的 V 字形白斑是亞洲黑熊共有的特徵。'},
+  pangolin:{sci:'Manis pentadactyla', tag:'台灣原生亞種（台灣穿山甲）', hab:'潮濕的低海拔森林', fact:'穿山甲像食蟻獸一樣靠吃螞蟻為生，身上披著一片片鱗片。牠是國際上極度瀕危的動物，2016 年起全球禁止買賣。'},
+  macaque:{sci:'Macaca cyclopis', tag:'台灣特有種', hab:'從平地到高山的森林', fact:'台灣獼猴數量回升，2019 年從保育類改為一般類野生動物，但仍受《野生動物保育法》保護，不能任意捕捉或飼養買賣。'},
+  mikado:{sci:'Syrmaticus mikado', tag:'台灣特有種', hab:'中、高海拔的針葉林、混合林與箭竹林', fact:'帝雉在清晨和黃昏最活躍，個性安靜但很有領域性。新台幣千元鈔票的背面就是帝雉！'},
+  owl:{sci:'Otus lettia', tag:'台灣原生種', hab:'海拔 1200 公尺以下的闊葉林', fact:'領角鴞是台灣唯一能在都市裡見到的貓頭鷹，會在樹洞裡築巢，一次生 3 到 5 顆蛋。'},
+  moltrechti:{sci:'Zhangixalus moltrechti', tag:'台灣特有種', hab:'海拔 3000 公尺以下的森林、果園和茶園', fact:'莫氏樹蛙會把卵產在水面上方的泡沫巢裡，掛在樹枝或草叢上。外來的斑腿樹蛙正在跟本土樹蛙搶地盤。'},
+  paradise:{sci:'Macropodus opercularis', tag:'台灣原生種', hab:'低海拔的池塘、水田與緩慢的溝渠', fact:'台灣鬥魚的雄魚在求偶前會在水面吐泡泡，讓魚卵進入氣泡中等待孵化。因為棲地被破壞和水污染，野外越來越少見。'},
+  salmon:{sci:'Oncorhynchus masou formosanus', tag:'台灣特有亞種・國寶魚', hab:'雪霸國家公園的七家灣溪等高山溪流', fact:'櫻花鉤吻鮭需要 16°C 以下的冰涼溪水，主要吃水生昆蟲的幼蟲。新台幣兩千元鈔票背面就印著牠。'},
   myna:{sci:'Acridotheres javanicus', tag:'外來入侵種', origin:'東南亞（印尼爪哇一帶）', how:'被當成寵物鳥飼養後逃出或被放生。', harm:'數量多、很適應城市，會搶走原生鳥類的樹洞與食物，讓本土的八哥越來越少。'},
   robin:{sci:'Copsychus malabaricus', tag:'外來入侵種', origin:'南亞與東南亞', how:'因為叫聲好聽被當成籠鳥飼養，逃出或被放生。', harm:'領域性強，會跟本土鳥類搶地盤和巢位。'},
   dog:{sci:'', tag:'人為造成的威脅', origin:'被棄養或在戶外被餵養、繁殖的家犬與家貓', how:'棄養、放養和隨意餵食，讓遊蕩犬貓越來越多。', harm:'會追咬石虎、穿山甲等野生動物，也可能傳播犬瘟熱等疾病。'},
@@ -107,6 +141,11 @@ var CODEX = {
   toad:{sci:'Rhinella marina', tag:'外來入侵種', origin:'中美洲與南美洲', how:'可能經由寵物買賣等人為方式進入。', harm:'耳後腺有毒，吃了牠的蛇和小型動物可能會中毒死亡。'},
   bullfrog:{sci:'Lithobates catesbeianus', tag:'外來入侵種', origin:'北美洲', how:'食用蛙養殖場逃出或被放生。', harm:'體型大、胃口大，會吞食原生的小型蛙類。'},
   snakehead:{sci:'', tag:'外來入侵種', origin:'東南亞', how:'因為釣魚或放生被放進水庫與溪流。', harm:'兇猛的掠食魚，會吃掉同一片水域的原生魚蝦。'},
+  skink:{sci:'Eutropis multifasciata', tag:'外來入侵種', origin:'南亞與東南亞', how:'經由人為活動進入台灣，在南部低海拔地區建立族群。', harm:'數量多、繁殖快，可能跟本土蜥蜴搶食物與地盤。'},
+  brownfrog:{sci:'Polypedates megacephalus', tag:'外來入侵種', origin:'中國南部與東南亞', how:'2006 年在彰化田尾首次被發現。牠的吸盤會吸附在園藝植物上，跟著盆栽被運到各地，現在除了台東幾乎全台都有。', harm:'蝌蚪會跟本土蛙類競爭，有些地方的布氏樹蛙叫聲明顯變少，甚至有捕食原生蛙類的紀錄。'},
+  kaloula:{sci:'Kaloula pulchra', tag:'外來入侵種', origin:'東南亞', how:'約 20 年前在高雄林園首度被發現，之後擴散到台南、恆春，並往北到雲林、嘉義。', harm:'可能影響小雨蛙、蟾蜍等本土蛙類的生存空間。'},
+  snapper:{sci:'Chelydra serpentina', tag:'外來入侵種・禁止飼養', origin:'美洲', how:'被當成寵物飼養後棄養。2023 年在台東市區首次於戶外被發現。', harm:'沒有天敵，咬力強到可能讓人骨折，一次能產將近 100 顆卵。現在已禁止輸入和飼養，棄養會被罰 2 萬到 10 萬元。'},
+  anole:{sci:'Anolis sagrei', tag:'外來入侵種', origin:'中美洲與南美洲', how:'2000 年在嘉義縣水上鄉首次被記錄，會跟著苗木和農作物運輸擴散，花蓮也有發現。', harm:'跟斯文豪氏攀蜥、草蜥等本土蜥蜴搶棲地和食物，也可能吃掉幼蜥和小蛙。'},
   hwt:{sci:'Pycnonotus sinensis', tag:'西部原生、東部外來', origin:'台灣西部與中國南方', how:'被放生或隨著棲地改變進入花東地區。', harm:'在花東與烏頭翁雜交，讓純種烏頭翁越來越少。原生種「放錯地方」，也會變成入侵問題。'}
 };
 
@@ -123,6 +162,8 @@ function loadSave(){
   save = {stars:{}, codex:[], seenRules:false};
   try { var raw = lsGet(saveKey()); if (raw) { var s = JSON.parse(raw); if (s && typeof s === 'object') save = Object.assign(save, s); } } catch(e) {}
   if (SESSION) save.seenRules = true;
+  if (!Array.isArray(save.codex)) save.codex = [];
+  rebuildCodex(); // 新增的物種：已經過關的玩家也會直接收進圖鑑
 }
 function persist(){ lsSet(saveKey(), JSON.stringify(save)); }
 function rebuildCodex(){
@@ -259,7 +300,8 @@ function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {'&':'&
 function emojiOf(def){ return Array.isArray(def.emoji) ? def.emoji[0] : def.emoji; }
 function tok(def, inv, extra){ return '<span class="tok '+(inv?'inv ':'')+(extra||'')+'"><span class="'+(def.fx||'')+'">'+emojiOf(def)+'</span></span>'; }
 function starStr(n){ var s=''; for (var i=0;i<3;i++) s += i<n ? '★' : '<span class="off">★</span>'; return s; }
-function terrDots(list){ return list.map(function(t){ return '<i style="background:'+TERR[t].c+'" title="'+TERR[t].name+'"></i>'; }).join(''); }
+function terrDots(list){ return list.map(function(t){ return '<i style="background:'+TERR[t].c+'" title="'+TERR[t].name+'">'+TERR[t].ic+'</i>'; }).join(''); }
+function chipT(t){ return '<span class="chip" style="background:'+TERR[t].c+'">'+TERR[t].ic+' '+TERR[t].name+'</span>'; }
 function openModal(html){ dialog.innerHTML = html; modal.hidden = false; var b = dialog.querySelector('button'); if (b) b.focus(); }
 function closeModal(){ modal.hidden = true; dialog.innerHTML=''; }
 
@@ -286,7 +328,7 @@ function showHome(){
    '<h2>選擇關卡</h2><div class="levels">'+lv+'</div>'+
    '<h2>新手三大口訣</h2>'+
    '<div class="rules">'+
-     '<div class="rule"><b>1. 看地形放動物</b>水鳥放濕地、藍鵲放樹林、苦花放溪流。放錯地形，戰力只剩一半。</div>'+
+     '<div class="rule"><b>1. 看地形放動物</b>卡牌上的 🌳🌲🌾💧 就是適合的地形。拖曳時亮綠色可以放，亮紅色會戰力減半。長按卡牌可以看說明。</div>'+
      '<div class="rule"><b>2. 先保資源再輸出</b>開場先放五色鳥、黑面琵鷺賺能量，後面才擋得住大軍。</div>'+
      '<div class="rule"><b>3. 善用人類支援卡</b>遇到有毒的海蟾蜍或一大群綠鬣蜥，別硬碰硬，呼叫移除團隊！</div>'+
    '</div>'+
@@ -420,7 +462,7 @@ function showBoard(level){
 function showHowTo(){
   openModal('<h2>怎麼玩？</h2>'+
    '<p><b>1. 準備：</b>看地形和敵軍預告，挑 6 到 8 張原生動物卡和 2 張巡守員技能卡。</p>'+
-   '<p><b>2. 部署：</b>把卡牌<b>拖曳</b>到格子上（也可以先點卡牌、再點格子）。每張卡要花生態能量 ⚡，能量每秒會自己增加。</p>'+
+   '<p><b>2. 部署：</b>把卡牌<b>拖曳</b>到格子上（也可以先點卡牌、再點格子）。每張卡要花生態能量 ⚡，能量每秒會自己增加。拖曳時<b>亮綠色</b>格子是適合的地形，<b>亮紅色</b>格子戰力減半。<b>長按卡牌</b>（電腦按右鍵）可以看牠的技能、擅長對付誰、要小心誰。</p>'+
    '<p><b>3. 防守：</b>外來種從右邊進攻，走到最左邊的「核心棲地」就會扣生物多樣性指數。</p>'+
    '<p><b>4. 大絕招：</b>打倒外來種會讓「人類影響計量表」變綠，集滿後把「移除團隊」拖到敵人最多的地方！</p>'+
    '<p><b>5. 過關：</b>擋完 3 波且指數 ≥ 60% 就過關，≥ 90% 是三星完美保育。通關會解鎖生態圖鑑。</p>'+
@@ -436,10 +478,10 @@ function showPrep(id){
   var types = [];
   L.waves.forEach(function(w){ (w.list||[]).concat(w.drop||[]).forEach(function(p){ if (types.indexOf(p[0])<0) types.push(p[0]); }); });
   var fits = {};
-  DECKABLE.forEach(function(k){ NATIVES[k].terr.forEach(function(t){ (fits[t]=fits[t]||[]).push(NATIVES[k].name); }); });
+  L.pool.forEach(function(k){ NATIVES[k].terr.forEach(function(t){ (fits[t]=fits[t]||[]).push(NATIVES[k].name); }); });
   var tmap = L.rows.map(function(t,i){
     var ind = (L.indicators||[]).some(function(p){return p[0]===i;}) ? ' 🐦烏頭翁' : '';
-    return '<div class="trow" style="background:'+TERR[t].c+'">'+TERR[t].name+ind+'<span class="fits">適合：'+fits[t].slice(0,3).join('、')+'</span></div>';
+    return '<div class="trow" style="background:'+TERR[t].c+'">'+TERR[t].ic+' '+TERR[t].name+ind+'<span class="fits">適合：'+(fits[t]||[]).slice(0,3).join('、')+'</span></div>';
   }).join('');
   var elist = types.map(function(k){ var E=ENEMIES[k]; return '<div class="enemy-item">'+tok(E,true)+'<div><b>'+E.name+'</b><small>'+E.tip+'</small></div></div>'; }).join('');
   var evs = L.waves.filter(function(w){return w.event;}).map(function(w){ return '<div class="enemy-item" style="background:#FFF5D6"><span class="tok" style="border-color:var(--sun-d);width:40px;height:40px;font-size:22px">⚠️</span><div><b>第 3 波：'+EVENTS[w.event].title.replace('人類活動事件：','')+'</b><small>'+EVENTS[w.event].tip+'</small></div></div>'; }).join('');
@@ -459,10 +501,10 @@ function showPrep(id){
   window.scrollTo(0,0);
   function draw(){
     var nG = document.getElementById('nGrid'), sG = document.getElementById('sGrid');
-    nG.innerHTML = DECKABLE.map(function(k){ var N=NATIVES[k], on=deck.natives.indexOf(k)>=0;
+    nG.innerHTML = L.pool.map(function(k){ var N=NATIVES[k], on=deck.natives.indexOf(k)>=0;
       return '<button class="pick'+(on?' on':'')+'" data-k="'+k+'" aria-pressed="'+on+'">'+(on?'<span class="check">✓</span>':'')+
        '<div class="top">'+tok(N)+'<div><div class="nm">'+N.name+'</div><div class="cost">⚡'+N.cost+' · 冷卻 '+N.cd+' 秒</div></div></div>'+
-       '<div class="terr">'+N.terr.map(function(t){return '<span class="chip" style="background:'+TERR[t].c+'">'+TERR[t].name+'</span>';}).join('')+'</div>'+
+       '<div class="terr">'+N.terr.map(chipT).join('')+'</div>'+
        '<div class="ds">【'+N.skill+'】'+N.desc+'</div></button>'; }).join('');
     sG.innerHTML = Object.keys(SKILLS).map(function(k){ var S=SKILLS[k], on=deck.skills.indexOf(k)>=0;
       return '<button class="pick'+(on?' on':'')+'" data-k="'+k+'" aria-pressed="'+on+'">'+(on?'<span class="check">✓</span>':'')+
@@ -489,8 +531,8 @@ function showPrep(id){
 function showCodex(tab){
   stopGame();
   document.body.style.overflow = ''; document.documentElement.classList.remove('lock');
-  var natives = ['magpie','barbet','wuto','spoonbill','egret','leopard','turtle','snake','fish','frog'];
-  var invs = ['myna','robin','hwt','dog','iguana','slider','ant','snail','pleco','ibis','toad','bullfrog','snakehead'];
+  var natives = ['magpie','barbet','wuto','spoonbill','egret','leopard','turtle','snake','fish','frog','pangolin','macaque','owl','paradise','moltrechti','bear','mikado','salmon'];
+  var invs = ['myna','robin','hwt','dog','iguana','slider','ant','snail','pleco','ibis','toad','bullfrog','snakehead','kaloula','skink','snapper','anole','brownfrog'];
   var list = tab==='native' ? natives : invs;
   var unlockLvl = {}; LEVELS.forEach(function(L){ L.unlock.forEach(function(k){ unlockLvl[k]=L.id; }); });
   var grid = list.map(function(k){
@@ -526,12 +568,12 @@ function showEntry(k){
 /* =================== GAME =================== */
 var G = null, rafId = 0, lastTs = 0, uid = 0;
 
-function startGame(L){
+function startGame(L, noTut){
   closeModal();
   document.body.style.overflow = 'hidden'; document.documentElement.classList.add('lock');
   window.scrollTo(0,0);
   G = {
-    L:L, t:0, energy:50, bio:100, meter:30, speed:1, paused:false, over:false,
+    L:L, t:0, energy:L.startEnergy||50, bio:100, meter:30, speed:1, paused:false, over:false,
     units:[], enemies:[], projs:[], drops:[],
     grid:[0,1,2,3,4].map(function(){ return [null,null,null,null,null,null,null,null,null]; }),
     wi:0, phase:'prep', timer:20, waveT:0, queue:[],
@@ -541,7 +583,8 @@ function startGame(L){
   };
   buildBattle();
   (L.indicators||[]).forEach(function(p){ placeUnit('wuto', p[0], p[1], true); });
-  if (L.id===1) { tip('先把 🦜 五色鳥放在樹冠或林地、🦢 黑面琵鷺放在濕地，牠們會幫你賺能量！'); }
+  if (L.id===1 && !save.tutDone && !noTut) { G.tut = {step:0}; tutStep(); }
+  else if (L.id===1) { tip('先把 🦜 五色鳥放在樹冠或林地、🦢 黑面琵鷺放在濕地，牠們會幫你賺能量！'); }
   else if (L.id===3) { tip('保護好 3 隻烏頭翁！白頭翁靠近時，點一下烏頭翁讓牠暫時遷徙。'); }
   else tip('外來種 20 秒後抵達，先部署生產型單位！');
   lastTs = performance.now();
@@ -554,7 +597,7 @@ function buildBattle(){
   var L = G.L;
   var cells = '';
   for (var r=0;r<5;r++) for (var c=0;c<9;c++) cells += '<div class="cell '+L.rows[r]+((r+c)%2?' alt':'')+'" data-r="'+r+'" data-c="'+c+'"></div>';
-  var handHtml = G.hand.map(function(k){ var N=NATIVES[k]; return '<div class="card" tabindex="0" role="button" aria-label="'+N.name+' 能量 '+N.cost+'" data-card="n:'+k+'">'+tok(N)+'<span class="nm">'+N.name+'</span><span class="cs">⚡'+N.cost+'</span><span class="dots">'+terrDots(N.terr)+'</span><span class="cdv"></span></div>'; }).join('') +
+  var handHtml = G.hand.map(function(k){ var N=NATIVES[k]; return '<div class="card" tabindex="0" role="button" title="長按看說明" aria-label="'+N.name+' 能量 '+N.cost+'，適合'+N.terr.map(function(t){return TERR[t].name;}).join('、')+'" data-card="n:'+k+'">'+tok(N)+'<span class="nm">'+N.name+'</span><span class="cs">⚡'+N.cost+'</span><span class="dots">'+terrDots(N.terr)+'</span><span class="cdv"></span></div>'; }).join('') +
     G.skills.map(function(k){ var S=SKILLS[k]; return '<div class="card skill" tabindex="0" role="button" aria-label="'+S.name+' 能量 '+S.cost+'" data-card="s:'+k+'"><span class="tok">'+S.emoji+'</span><span class="nm">'+S.name+'</span><span class="cs">⚡'+S.cost+'</span><span class="cdv"></span></div>'; }).join('') +
     '<div class="card tool" tabindex="0" role="button" aria-label="撤回動物，退還一半能量" data-card="t:retreat"><span class="tok">🧺</span><span class="nm">撤回</span><span class="cs" style="color:var(--ink2)">退一半</span></div>';
   app.innerHTML =
@@ -575,7 +618,7 @@ function buildBattle(){
   var board = document.getElementById('board');
   for (var i=0;i<5;i++){
     var fx = document.createElement('div'); fx.className='rowfx'; fx.id='rowfx'+i; board.appendChild(fx);
-    var lab = document.createElement('div'); lab.className='rowlab'; lab.textContent = TERR[L.rows[i]].name; lab.dataset.r=i; board.appendChild(lab);
+    var lab = document.createElement('div'); lab.className='rowlab'; lab.textContent = TERR[L.rows[i]].ic+' '+TERR[L.rows[i]].name; lab.dataset.r=i; board.appendChild(lab);
   }
   layout();
   window.addEventListener('resize', layout);
@@ -626,12 +669,19 @@ function bindCard(el){
     e.preventDefault();
     drag = {id:id, el:el, x0:e.clientX, y0:e.clientY, moving:false, ghost:null, pid:e.pointerId};
     try { el.setPointerCapture(e.pointerId); } catch(err) {}
+    if (id[0]==='n' || id[0]==='s') {
+      el.classList.add('press');
+      drag.lp = setTimeout(function(){ if (drag && drag.el===el && !drag.moving) { drag.long = true; el.classList.remove('press'); showCardInfo(id); } }, 550);
+    }
   });
+  el.addEventListener('contextmenu', function(e){ e.preventDefault(); if (id[0]==='n'||id[0]==='s') { if (drag && drag.el===el) { clearTimeout(drag.lp); drag.long = true; } if (modal.hidden) showCardInfo(id); } });
   el.addEventListener('pointermove', function(e){
     if (!drag || drag.el!==el) return;
+    if (drag.long) return;
     if (!drag.moving && Math.hypot(e.clientX-drag.x0, e.clientY-drag.y0) > 8) {
+      clearTimeout(drag.lp); el.classList.remove('press');
       if (!canUse(id)) { shake(el); drag=null; return; }
-      drag.moving = true; setSel(null);
+      drag.moving = true; setSel(null); document.body.classList.add('dragging');
       var g = document.createElement('div'); g.className='ghost tok'+(id[0]==='n'?'':' inv');
       var ci = cardInfo(id);
       g.innerHTML = ci.type==='n' ? '<span class="'+(ci.def.fx||'')+'">'+ci.def.emoji+'</span>' : (ci.type==='s'? ci.def.emoji : ci.type==='t' ? '🧺' : '🧑‍🔬');
@@ -647,6 +697,8 @@ function bindCard(el){
   function end(e){
     if (!drag || drag.el!==el) return;
     var d = drag; drag = null;
+    clearTimeout(d.lp); el.classList.remove('press'); document.body.classList.remove('dragging');
+    if (d.long) return;
     if (d.ghost) d.ghost.remove();
     if (d.moving) {
       var rc = cellAt(e.clientX, e.clientY);
@@ -660,6 +712,100 @@ function bindCard(el){
   el.addEventListener('pointerup', end);
   el.addEventListener('pointercancel', end);
   el.addEventListener('keydown', function(e){ if (e.key==='Enter'||e.key===' ') { e.preventDefault(); if (G.sel===id) setSel(null); else if (canUse(id)) setSel(id); } });
+}
+/* 第 1 關新手教學：一步一步帶著做，只出現一次 */
+function tutStep(){
+  if (!G || !G.tut) return;
+  var T = G.tut, has = function(k){ return G.hand.indexOf(k)>=0; }, placed = function(k){ return G.units.some(function(u){ return u.k===k; }); };
+  if (T.step===1 && (placed('barbet') || !has('barbet'))) T.step = 2;
+  if (T.step===2 && (placed('spoonbill') || !has('spoonbill'))) T.step = 3;
+  if (T.step===3 && T.sawInfo) T.step = 4;
+  var area = document.getElementById('area'); if (!area) return;
+  var box = document.getElementById('tut');
+  if (!box) { box = document.createElement('div'); box.id='tut'; box.className='tut'; box.setAttribute('role','status'); area.appendChild(box); }
+  document.querySelectorAll('#hand .pulse').forEach(function(c){ c.classList.remove('pulse'); });
+  var pulse = function(id){ var c = document.querySelector('#hand [data-card="'+id+'"]'); if (c) { c.classList.add('pulse'); c.scrollIntoView({block:'nearest', inline:'nearest'}); } };
+  var msgs = [
+    '👋 歡迎來到巡守站！下面是你的<b>原生動物卡牌</b>。每張卡上的小圖示是牠適合的地形：<b>🌳 樹冠　🌲 林地　🌾 農田　💧 濕地</b>。',
+    '第 1 步：按住 <b>🦜 五色鳥</b>，拖到發出<b>亮綠色</b>的格子放開。<b>紅色</b>格子是不適合的地形，戰力會減半！',
+    '第 2 步：能量每秒都會增加，五色鳥也會幫你賺。等能量到 ⚡50，把 <b>🦢 黑面琵鷺</b>拖到最下面的 <b>💧 濕地</b>。',
+    '第 3 步：<b>長按</b>任何一張卡牌（電腦可以按右鍵），就能看牠的技能、擅長對付誰、要小心誰。試試長按 <b>🐦 台灣藍鵲</b>！',
+    '準備好了！外來種會從<b>右邊</b>一路往左走，別讓牠們走進左邊的 🏞️ 核心棲地。打倒牠們，守住生物多樣性！'
+  ];
+  var btn = T.step===0 ? '<button id="tutNext">下一步</button>' : T.step===3 ? '<button id="tutNext" class="skip">跳過這步</button>' : T.step===4 ? '<button id="tutNext">開始守護！</button>' : '';
+  box.classList.toggle('top', T.step===2);
+  box.innerHTML = msgs[T.step]+'<div class="tut-row"><small>新手教學 '+(T.step+1)+' / 5</small><span><button id="tutSkip" class="skip">略過教學</button>'+btn+'</span></div>';
+  if (T.step===1) pulse('n:barbet');
+  if (T.step===2) pulse('n:spoonbill');
+  if (T.step===3) pulse(has('magpie') ? 'n:magpie' : 'n:'+G.hand[0]);
+  var nx = document.getElementById('tutNext');
+  if (nx) nx.onclick = function(){ if (T.step===4) return tutEnd(); T.step++; tutStep(); };
+  document.getElementById('tutSkip').onclick = tutEnd;
+}
+function tutEnd(){
+  if (!G || !G.tut) return;
+  G.tut = null; save.tutDone = true; persist();
+  var box = document.getElementById('tut'); if (box) box.remove();
+  document.querySelectorAll('#hand .pulse').forEach(function(c){ c.classList.remove('pulse'); });
+  G.timer = 20; tip('外來種 20 秒後抵達！記得多放幾隻會攻擊的動物。');
+}
+
+/* 長按卡牌：地形、技能、剋誰、怕誰 */
+var ROLE = {
+  barbet:{role:'賺能量', good:[]}, spoonbill:{role:'賺能量', good:[]},
+  magpie:{role:'遠程射手', good:['myna','robin','hwt','anole']},
+  egret:{role:'遠程射手', good:['snail','slider','bullfrog','toad']},
+  leopard:{role:'近戰刺客', good:['myna','iguana','skink']},
+  turtle:{role:'擋路牆', good:['slider','snapper','snakehead']},
+  snake:{role:'近戰坦克', good:['ant','skink','bullfrog']},
+  fish:{role:'輔助：攻擊加成', good:[]},
+  frog:{role:'緩速射手', good:['slider','snapper','iguana']},
+  pangolin:{role:'近戰坦克', good:['ant','anole','skink']},
+  macaque:{role:'快速射手', good:['anole','myna','hwt','ant']},
+  owl:{role:'狙擊手', good:['kaloula','toad','snapper']},
+  mikado:{role:'輔助：回血', good:[]},
+  moltrechti:{role:'緩速射手', good:['dog','iguana','robin']},
+  paradise:{role:'輔助：減傷', good:[]},
+  salmon:{role:'輔助：整列攻擊加成', good:[]},
+  bear:{role:'超級坦克', good:['dog','iguana','skink']}
+};
+var EXTRA_THREAT = {
+  barbet:['myna'], spoonbill:['ibis','snail','pleco'], egret:['ibis'], leopard:['toad'], snake:['toad'],
+  bear:['toad'], pangolin:['toad'], frog:['snail','pleco'], moltrechti:['snail','pleco'],
+  fish:['snail','pleco'], paradise:['snail','pleco'], salmon:['snail','pleco']
+};
+function threatsOf(k){
+  var out = (EXTRA_THREAT[k]||[]).slice();
+  Object.keys(ENEMIES).forEach(function(ek){ var E=ENEMIES[ek]; if (((E.vs&&E.vs[k]) || (E.eats&&E.eats.indexOf(k)>=0)) && out.indexOf(ek)<0) out.push(ek); });
+  return out;
+}
+function whoList(keys, bad){
+  if (!keys.length) return '';
+  return '<div class="who'+(bad?' bad':'')+'">'+keys.map(function(k){ return '<span>'+tok(ENEMIES[k], true)+ENEMIES[k].name+'</span>'; }).join('')+'</div>';
+}
+function showCardInfo(id){
+  if (!G || G.over) return;
+  var ci = cardInfo(id), wasPaused = G.paused;
+  G.paused = true; if (G.tut) G.tut.sawInfo = true;
+  var html;
+  if (ci.type==='n') {
+    var N = ci.def, R = ROLE[ci.k] || {role:'', good:[]}, th = threatsOf(ci.k);
+    var here = G.L.rows.filter(function(t,i,a){ return a.indexOf(t)===i; });
+    var okHere = here.filter(function(t){ return N.terr.indexOf(t)>=0; });
+    html = '<div class="info-card"><div style="display:flex;gap:12px;align-items:center">'+tok(N).replace('class="tok','style="width:60px;height:60px;font-size:34px;flex:0 0 auto" class="tok')+
+      '<div><h2 style="margin:0">'+N.name+'</h2><div style="color:var(--ink2);font-size:14px">'+R.role+' · ⚡'+N.cost+' · 冷卻 '+N.cd+' 秒 · 生命 '+N.hp+'</div></div></div>'+
+      '<h3>適合的地形</h3><div class="terrs">'+N.terr.map(chipT).join('')+'</div>'+
+      '<p style="margin:0;font-size:14px;color:var(--ink2)">'+(okHere.length ? '這一關可以放在：'+okHere.map(function(t){return TERR[t].ic+TERR[t].name;}).join('、')+'。' : '這一關沒有適合牠的地形，放哪裡都只有一半戰力。')+'放錯地形戰力減半。</p>'+
+      '<h3>技能【'+N.skill+'】</h3><p style="margin:2px 0 6px">'+N.desc+'</p>'+
+      (R.good.length ? '<h3>👍 擅長對付</h3>'+whoList(R.good) : '')+
+      (th.length ? '<h3>⚠️ 要小心</h3>'+whoList(th, true) : '')+
+      '</div>';
+  } else {
+    var S = ci.def;
+    html = '<div class="info-card"><h2>'+S.emoji+' '+S.name+'</h2><p>⚡'+S.cost+' · 冷卻 '+S.cd+' 秒</p><p>'+S.desc+'</p><p style="color:var(--ink2);font-size:14px">'+(S.target==='row'?'拖到任何一列就會作用在整列。':'拖到外來種所在的格子上。')+'</p></div>';
+  }
+  openModal(html+'<button class="btn primary" id="mOk">知道了</button>');
+  document.getElementById('mOk').onclick = function(){ closeModal(); if (G) { G.paused = wasPaused; lastTs = performance.now(); if (G.tut) tutStep(); } };
 }
 function shake(el){ el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
 function setSel(id){
@@ -768,6 +914,7 @@ function placeUnit(k, r, c, preset){
   u.el = el; u.hpEl = el.querySelector('.hp i'); u.badge = el.querySelector('.badge'); u.ring = el.querySelector('.ring');
   document.getElementById('board').appendChild(el);
   G.units.push(u); G.grid[r][c] = u; posUnit(u);
+  if (!preset && G.tut) setTimeout(tutStep, 0);
   if (!preset && k==='magpie' && G.L.id===1 && !G.tipsShown.helper) { G.tipsShown.helper=1; setTimeout(function(){ tip('小提示：兩隻藍鵲上下或左右相鄰，會觸發【巢邊幫手】，攻擊力翻倍！'); }, 1500); }
   return u;
 }
@@ -802,6 +949,7 @@ function killEnemy(e, removed){
   if (!removed) floatText(e.x, e.r, '驅離！', 'var(--leaf-d)');
 }
 function damageEnemy(e, d){
+  if (e.mark > G.t) d *= 1.3;
   e.hp -= d; e.flash = G.t + .12;
   if (e.hp<=0) killEnemy(e);
 }
@@ -879,6 +1027,7 @@ function update(dt){
   var anyPleco = G.enemies.some(function(e){ return ENEMIES[e.k].eggs; });
   for (var id in G.cds) if (G.cds[id]>0) G.cds[id] = Math.max(0, G.cds[id] - dt/(anyPleco?1.3:1));
 
+  if (G.tut && G.phase==='prep') G.timer = 20;
   // waves
   if (G.phase==='prep' || G.phase==='break') {
     G.timer -= dt;
@@ -903,6 +1052,9 @@ function update(dt){
   var polluted=[], hungry=[];
   for (var r=0;r<5;r++){ polluted[r]=false; hungry[r]=false; }
   G.enemies.forEach(function(e){ var E=ENEMIES[e.k]; if (E.pollute && G.t>=G.cleanUntil[e.r]) polluted[e.r]=true; });
+  function guarded(u){ return G.units.some(function(f){ return f.k==='paradise' && f!==u && !polluted[f.r] && Math.abs(f.r-u.r)<=1 && Math.abs(f.c-u.c)<=1; }); }
+  function salmonRow(r){ return !polluted[r] && G.units.some(function(f){ return f.k==='salmon' && f.r===r; }); }
+  G.guarded = guarded;
   function hungryAt(u){ return G.enemies.some(function(e){ return ENEMIES[e.k].hunger && e.r===u.r && Math.abs(e.x-(u.c+.5))<=2; }); }
   G.polluted = polluted;
   var rage = G.t < G.rageUntil;
@@ -917,6 +1069,7 @@ function update(dt){
     var rmul = (rage && e.k==='dog') ? 1.6 : 1;
     if (E.clone && !e.cloned && G.t - e.born > E.clone) { e.cloned=true; spawnEnemy(e.k, e.r, Math.min(9.4, e.x+.6), {child:true}); floatText(e.x, e.r, '複製分身！', 'var(--alert)'); }
     if (E.split && !e.cloned && G.t - e.born > E.split) { e.cloned=true; spawnEnemy(e.k, e.r, Math.min(9.4, e.x+.6), {child:true}); floatText(e.x, e.r, '分裂！', 'var(--alert)'); }
+    if (E.burrow) { var ph = (G.t - e.born) % 8; e.burrowed = ph > 5.5; if (e.burrowed) return; }
     if (e.stun > G.t) return;
     var blocker = null, bd = 9;
     G.units.forEach(function(u){
@@ -925,12 +1078,14 @@ function update(dt){
       if (d>0 && d<=0.75 && d<bd) { bd=d; blocker=u; }
     });
     if (blocker) {
-      if (E.eats && blocker.k===E.eats) { floatText(blocker.c+.5, blocker.r, '被吞掉了！', 'var(--alert)'); removeUnit(blocker); return; }
+      if (E.eats && E.eats.indexOf(blocker.k)>=0) { floatText(blocker.c+.5, blocker.r, '被吞掉了！', 'var(--alert)'); removeUnit(blocker); return; }
       if (e.k==='myna' && blocker.k==='barbet') blocker.occupied = true;
       var dmg = E.dps * rmul * dt;
-      if (e.k==='dog' && blocker.k==='leopard') dmg *= 2;
-      if (e.k==='iguana' && blocker.k==='turtle') dmg *= 2;
+      if (E.vs && E.vs[blocker.k]) dmg *= E.vs[blocker.k];
+      var BN = NATIVES[blocker.k];
+      if (BN.armor) dmg *= BN.armor;
       if (blocker.k==='leopard' && L.rows[blocker.r]==='forest') dmg *= 0.6;
+      if (guarded(blocker)) dmg *= 0.7;
       blocker.hp -= dmg; blocker.flash = G.t+.1;
       if (blocker.hp<=0) { floatText(blocker.c+.5, blocker.r, NATIVES[blocker.k].name+'撤離了', 'var(--alert)'); removeUnit(blocker); }
     } else {
@@ -938,6 +1093,7 @@ function update(dt){
       e.x -= spd*dt;
       if (e.x < -0.1) {
         G.bio = Math.max(0, G.bio - E.breach);
+        G.breachBy = G.breachBy || {}; G.breachBy[e.k] = (G.breachBy[e.k]||0) + 1;
         var i = G.enemies.indexOf(e); G.enemies.splice(i,1); e.el.remove();
         var core = document.getElementById('core'); core.classList.remove('hit'); void core.offsetWidth; core.classList.add('hit');
         floatText(.4, e.r, '−'+E.breach+'%', 'var(--alert)');
@@ -968,17 +1124,18 @@ function update(dt){
       }
       if (u.hiddenUntil<=G.t) { u.timer += dt; if (u.timer>=N.every){ u.timer=0; G.energy=Math.min(999,G.energy+N.amt); floatText(u.c+.5,u.r,'+'+N.amt+'⚡','var(--sun-d)'); } }
     } else if (N.kind==='shoot' || N.kind==='melee') {
-      if ((u.k==='frog') && polluted[u.r]) { u.state='sleep'; return; }
+      if ((u.k==='frog' || u.k==='moltrechti') && polluted[u.r]) { u.state='sleep'; return; }
       if (u.k==='egret' && hungryAt(u)) { u.state='sleep'; return; }
       var dmg = N.dmg * mult;
       if (u.k==='magpie') { var helper = [[0,1],[0,-1],[1,0],[-1,0]].some(function(d){ var rr=u.r+d[0], cc=u.c+d[1]; return rr>=0&&rr<5&&cc>=0&&cc<9&&G.grid[rr][cc]&&G.grid[rr][cc].k==='magpie'; }); if (helper) { dmg*=2; u.state='helper'; } }
       var fishBuff = G.units.some(function(f){ return f.k==='fish' && !polluted[f.r] && Math.abs(f.r-u.r)<=1 && Math.abs(f.c-u.c)<=1 && f!==u; });
       if (fishBuff) { dmg *= 1.5; if (!u.state) u.state='buff'; }
+      if (salmonRow(u.r)) { dmg *= 1.4; if (!u.state) u.state='buff'; }
       if (robin && !u.state) u.state='robin';
       u.timer += dt*rate;
       if (u.timer < N.every) return;
       if (N.kind==='shoot') {
-        var ahead = G.enemies.some(function(e){ return e.r===u.r && e.x > u.c+.3 && e.x < 9.6; });
+        var ahead = G.enemies.some(function(e){ return e.r===u.r && !e.burrowed && e.x > u.c+.3 && e.x < 9.6; });
         if (!ahead) { u.timer = N.every; return; }
         u.timer = 0;
         var p = {r:u.r, x:u.c+.75, dmg:dmg, slow:!!N.slow};
@@ -987,9 +1144,10 @@ function update(dt){
         G.projs.push(p);
       } else {
         var tgt=null, tx=99;
-        G.enemies.forEach(function(e){ var d=e.x-(u.c+.5); if (e.r===u.r && d>0 && d<=N.reach && e.x<tx) { tx=e.x; tgt=e; } });
+        G.enemies.forEach(function(e){ var d=e.x-(u.c+.5); if (e.r===u.r && !e.burrowed && d>0 && d<=N.reach && e.x<tx) { tx=e.x; tgt=e; } });
         if (!tgt) { u.timer = N.every; return; }
         u.timer = 0;
+        if (N.antEater && tgt.k==='ant') { floatText(tgt.x, tgt.r, '吃掉了！', 'var(--leaf-d)'); killEnemy(tgt, true); return; }
         damageEnemy(tgt, dmg);
         floatText(tgt.x, tgt.r, '−'+Math.round(dmg), 'var(--ink)');
         if (ENEMIES[tgt.k].poison) {
@@ -998,8 +1156,26 @@ function update(dt){
           if (u.hp<=0) { floatText(u.c+.5,u.r,N.name+'撤離了','var(--alert)'); removeUnit(u); }
         }
       }
-    } else if (N.kind==='aura') {
+    } else if (N.kind==='aura' || N.kind==='guard') {
       if (polluted[u.r]) u.state='sleep';
+    } else if (N.kind==='salmon') {
+      if (polluted[u.r]) { u.state='sick'; u.hp -= 15*dt; if (u.hp<=0) { floatText(u.c+.5,u.r,'櫻花鉤吻鮭撤離了','var(--alert)'); removeUnit(u); return; } }
+    } else if (N.kind==='heal') {
+      var healed = false;
+      G.units.forEach(function(f){ if (f!==u && f.k!=='wuto' && f.hp<f.max && Math.abs(f.r-u.r)<=1 && Math.abs(f.c-u.c)<=1) { f.hp = Math.min(f.max, f.hp + N.heal*mult*dt); f.healT = G.t+.3; healed = true; } });
+      if (healed) u.state='heal';
+    } else if (N.kind==='snipe') {
+      u.timer += dt*rate;
+      if (u.timer < N.every) return;
+      var tg=null;
+      G.enemies.forEach(function(e){ if (Math.abs(e.r-u.r)<=1 && e.x<9.4 && (!tg || e.x<tg.x)) tg=e; });
+      if (!tg) { u.timer = N.every; return; }
+      u.timer = 0;
+      var sd = N.dmg*mult*(salmonRow(u.r)?1.4:1);
+      tg.mark = G.t + 4;
+      floatText(tg.x, tg.r, '🎯−'+Math.round(sd*(tg.mark>G.t?1.3:1)), 'var(--sea)');
+      damageEnemy(tg, sd);
+      if (robin && !u.state) u.state='robin';
     }
     if (!on && !u.state) u.state='off';
   });
@@ -1009,7 +1185,7 @@ function update(dt){
     p.x += 6*dt;
     if (p.x > 9.6) { p.el.remove(); return false; }
     var hit = null;
-    for (var i=0;i<G.enemies.length;i++){ var e=G.enemies[i]; if (e.r===p.r && Math.abs(e.x-p.x)<0.35) { hit=e; break; } }
+    for (var i=0;i<G.enemies.length;i++){ var e=G.enemies[i]; if (e.r===p.r && !e.burrowed && Math.abs(e.x-p.x)<0.35) { hit=e; break; } }
     if (hit) { if (p.slow) hit.slow = G.t+2; damageEnemy(hit, p.dmg); p.el.remove(); return false; }
     return true;
   });
@@ -1022,7 +1198,7 @@ function update(dt){
   }
 }
 
-var BADGE = {occupied:'🏠', sleep:'💤', helper:'💞', buff:'✨', robin:'🎵', off:'⚠️'};
+var BADGE = {occupied:'🏠', sleep:'💤', helper:'💞', buff:'✨', robin:'🎵', off:'⚠️', heal:'💚', sick:'🤢'};
 function render(){
   var c = G.cell;
   document.getElementById('hEnergy').textContent = Math.floor(G.energy);
@@ -1047,7 +1223,7 @@ function render(){
     u.el.classList.toggle('flash', u.flash>G.t);
     u.el.classList.toggle('sleep', u.state==='sleep'||u.state==='occupied'||!!u.hybrid);
     u.el.classList.toggle('hidden', u.hiddenUntil>G.t);
-    u.badge.textContent = u.hybrid ? '' : (BADGE[u.state]||'');
+    u.badge.textContent = u.hybrid ? '' : (BADGE[u.state] || (u.healT>G.t ? '💚' : (G.guarded && G.guarded(u) ? '🛡️' : '')));
     if (u.ring) { var pct = Math.min(1,u.hybridT/10); u.ring.style.background = pct>0 && !u.hybrid ? 'conic-gradient(rgba(238,75,58,.55) '+(pct*360)+'deg, transparent 0)' : 'none'; }
   });
   G.enemies.forEach(function(e){
@@ -1057,7 +1233,8 @@ function render(){
     e.el.classList.toggle('flash', e.flash>G.t);
     e.el.classList.toggle('stun', e.stun>G.t);
     e.el.classList.toggle('rage', e.k==='dog' && G.t<G.rageUntil);
-    e.badge.textContent = e.stun>G.t ? '💫' : (e.slow>G.t ? '🫧' : '');
+    e.el.classList.toggle('burrow', !!e.burrowed);
+    e.badge.textContent = e.burrowed ? '🕳️' : e.stun>G.t ? '💫' : (e.mark>G.t ? '🎯' : (e.slow>G.t ? '🫧' : ''));
   });
   G.projs.forEach(function(p){ p.el.style.transform = 'translate('+(p.x*c - c*.1)+'px,'+(p.r*c + c*.4)+'px)'; });
 }
@@ -1095,7 +1272,7 @@ function endGame(win, reason){
     else { el.textContent = errMsg(r) + (getPending().length ? '（之後會自動補傳）' : ''); el.classList.add('bad'); }
   };
   var unl = newly.length ? '<p><b>解鎖了 '+newly.length+' 種生態圖鑑：</b></p><div class="unlock-row">'+newly.map(function(k){ return tok(NATIVES[k]||ENEMIES[k], !NATIVES[k]); }).join('')+'</div>' : '';
-  var next = win && L.id<3 ? '<button class="btn sun" id="rNext">下一關 →</button>' : '';
+  var next = win && L.id<LEVELS.length ? '<button class="btn sun" id="rNext">下一關 →</button>' : '';
   setTimeout(function(){
     openModal('<h2 style="text-align:center">'+title+'</h2>'+
       '<div class="bigstars">'+(win?[0,1,2].map(function(i){ return '<span style="color:'+(i<stars?'var(--sun-d)':'#D5E0DA')+'">★</span>'; }).join(''):'<span>🌧️</span>')+'</div>'+
@@ -1114,7 +1291,7 @@ function endGame(win, reason){
 }
 
 /* test hook (used only by automated checks) */
-window.__island = { get G(){ return G; }, startLevel:function(i){ var L=LEVELS[i-1]; deck={level:i, natives:L.rec.natives.slice(), skills:L.rec.skills.slice()}; startGame(L); }, useCard:function(id,r,c){ return useCard(id,r,c); }, update:function(dt){ update(dt); render(); } };
+window.__island = { get G(){ return G; }, startLevel:function(i){ var L=LEVELS[i-1]; deck={level:i, natives:L.rec.natives.slice(), skills:L.rec.skills.slice()}; startGame(L, true); }, useCard:function(id,r,c){ return useCard(id,r,c); }, update:function(dt){ update(dt); render(); } };
 
 /* 連線碼與邀請碼可以放在網址裡（?c=…&i=… 或舊版的 #c=…）。
  * 連上之後網址會保留 ?c=，iPhone「加入主畫面」時才會一起帶過去（主畫面 App 的儲存空間跟 Safari 是分開的）。 */
