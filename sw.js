@@ -1,7 +1,7 @@
 /* 島嶼防線 service worker：讓遊戲可以安裝成 App，沒有網路也能以訪客模式遊玩。
  * 有網路時一律先抓最新版（3 秒內沒回應就用快取），沒網路時用快取。
  * 雲端資料庫（script.google.com）不經過這裡，永遠直接連線。 */
-const CACHE = 'island-defense-v2';
+const CACHE = 'island-defense-v3';
 const SHELL = ['./', 'index.html', 'style.css', 'game.js', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 
 self.addEventListener('install', (e) => {

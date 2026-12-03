@@ -291,10 +291,68 @@ function flushPending(){
 }
 function unlocked(levelId){ if (levelId === 1) return true; return (save.stars[levelId-1]||0) > 0; }
 
+/* =================== SFX（Web Audio 合成音效，零外部檔案、離線可用） =================== */
+var SFX = (function(){
+  var ctx = null, muted = lsGet('island-mute') === '1';
+  function ensure(){
+    if (muted) return null;
+    try {
+      if (!ctx) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        ctx = new AC();
+      }
+      if (ctx.state === 'suspended') ctx.resume();
+      return ctx;
+    } catch(e) { return null; }
+  }
+  function tone(freq, dur, type, vol, delay, slideTo){
+    var c = ensure(); if (!c) return;
+    var t = c.currentTime + (delay || 0);
+    var osc = c.createOscillator(), g = c.createGain();
+    osc.type = type || 'sine';
+    osc.frequency.setValueAtTime(freq, t);
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol || 0.08, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(g); g.connect(c.destination);
+    osc.start(t); osc.stop(t + dur + 0.02);
+  }
+  function vib(pat){ if (!muted && navigator.vibrate) try { navigator.vibrate(pat); } catch(e) {} }
+  function play(kind){
+    if (muted) return;
+    if (kind === 'tap') { tone(620, 0.04, 'sine', 0.045); }
+    else if (kind === 'place') { tone(440, 0.07, 'triangle', 0.09, 0, 587); tone(659, 0.09, 'sine', 0.07, 0.05); vib(12); }
+    else if (kind === 'warn') { tone(240, 0.09, 'sawtooth', 0.05, 0, 170); vib(25); }
+    else if (kind === 'coin') { tone(880, 0.06, 'sine', 0.035); tone(1175, 0.08, 'sine', 0.03, 0.05); }
+    else if (kind === 'kill') { tone(523, 0.06, 'triangle', 0.07, 0, 784); }
+    else if (kind === 'hit') { tone(160, 0.16, 'triangle', 0.12, 0, 58); vib([30, 35, 30]); }
+    else if (kind === 'skill') { tone(587, 0.09, 'triangle', 0.08, 0, 880); tone(1046, 0.12, 'sine', 0.07, 0.07); vib(18); }
+    else if (kind === 'ultReady') { [523,659,784,1046].forEach(function(f,i){ tone(f, 0.1, 'triangle', 0.07, i*0.06); }); }
+    else if (kind === 'wave') { tone(392, 0.1, 'triangle', 0.08); tone(523, 0.16, 'triangle', 0.09, 0.1); }
+    else if (kind === 'win') { [523,659,784,1046].forEach(function(f,i){ tone(f, 0.16, 'triangle', 0.09, i*0.09); }); }
+    else if (kind === 'lose') { [330,294,247,196].forEach(function(f,i){ tone(f, 0.16, 'sine', 0.08, i*0.11); }); }
+  }
+  return {
+    play: play,
+    isMuted: function(){ return muted; },
+    toggle: function(){ muted = !muted; lsSet('island-mute', muted ? '1' : null); if (!muted) play('tap'); syncMuteBtn(); return muted; }
+  };
+})();
+function syncMuteBtn(){
+  var m = SFX.isMuted();
+  var b = document.getElementById('bMute');
+  if (b) { b.textContent = m ? '🔇' : '🔊'; b.setAttribute('aria-label', m ? '開啟音效' : '靜音'); b.classList.toggle('on', !m); }
+  var mb = document.getElementById('mMute');
+  if (mb) mb.textContent = m ? '🔇 音效：關' : '🔊 音效：開';
+}
+
 /* =================== HELPERS =================== */
 var app = document.getElementById('app');
 var modal = document.getElementById('modal');
 var dialog = document.getElementById('dialog');
+var modalOpts = null;
 function h(html){ var d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstChild; }
 function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function emojiOf(def){ return Array.isArray(def.emoji) ? def.emoji[0] : def.emoji; }
@@ -302,8 +360,37 @@ function tok(def, inv, extra){ return '<span class="tok '+(inv?'inv ':'')+(extra
 function starStr(n){ var s=''; for (var i=0;i<3;i++) s += i<n ? '★' : '<span class="off">★</span>'; return s; }
 function terrDots(list){ return list.map(function(t){ return '<i style="background:'+TERR[t].c+'" title="'+TERR[t].name+'">'+TERR[t].ic+'</i>'; }).join(''); }
 function chipT(t){ return '<span class="chip" style="background:'+TERR[t].c+'">'+TERR[t].ic+' '+TERR[t].name+'</span>'; }
-function openModal(html){ dialog.innerHTML = html; modal.hidden = false; var b = dialog.querySelector('button'); if (b) b.focus(); }
-function closeModal(){ modal.hidden = true; dialog.innerHTML=''; }
+function openModal(html, opts){ modalOpts = opts || null; dialog.innerHTML = html; modal.hidden = false; var b = dialog.querySelector('button'); if (b) b.focus(); }
+function closeModal(runCb){
+  var cb = runCb && modalOpts && modalOpts.onClose;
+  modalOpts = null; modal.hidden = true; dialog.innerHTML='';
+  if (cb) cb();
+}
+modal.addEventListener('click', function(e){
+  if (e.target === modal && (!modalOpts || !modalOpts.locked)) closeModal(true);
+});
+document.addEventListener('keydown', function(e){
+  if (e.key !== 'Escape') return;
+  if (!modal.hidden) { if (!modalOpts || !modalOpts.locked) closeModal(true); }
+  else if (G && G.sel) setSel(null);
+});
+function cancelDrag(){
+  if (!drag) return;
+  clearTimeout(drag.lp);
+  if (drag.el) drag.el.classList.remove('press');
+  if (drag.ghost) drag.ghost.remove();
+  document.body.classList.remove('dragging');
+  clearHL();
+  drag = null;
+}
+document.addEventListener('visibilitychange', function(){
+  if (document.hidden) {
+    cancelDrag();
+    if (G && !G.over && !G.paused && modal.hidden) pauseMenu();
+  } else {
+    lastTs = performance.now();
+  }
+});
 
 /* =================== HOME =================== */
 function showHome(){
@@ -350,6 +437,50 @@ window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); 
 window.addEventListener('appinstalled', function(){ installPrompt = null; var b = document.getElementById('toInstall'); if (b) b.remove(); });
 function isStandalone(){ return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; }
 function isIOS(){ return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+var safeProbe = null;
+function measureSafeEnv(){
+  if (!safeProbe && document.body) {
+    safeProbe = document.createElement('div');
+    safeProbe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)';
+    document.body.appendChild(safeProbe);
+  }
+  if (!safeProbe) return {t:0, r:0, b:0, l:0};
+  var cs = getComputedStyle(safeProbe);
+  return { t:parseFloat(cs.paddingTop)||0, r:parseFloat(cs.paddingRight)||0, b:parseFloat(cs.paddingBottom)||0, l:parseFloat(cs.paddingLeft)||0 };
+}
+function syncSafeArea(){
+  var root = document.documentElement.style;
+  var topFb = 0, botFb = 0, sideFb = 0;
+  if (isIOS() && isStandalone()) {
+    var env = measureSafeEnv();
+    var sw = Math.min(screen.width, screen.height);
+    var sh = Math.max(screen.width, screen.height);
+    var portrait = window.innerHeight >= window.innerWidth;
+    var isPhone = sw < 744;
+    var isIsland = isPhone && sh >= 852 && sh !== 896 && sh !== 926;
+    if (portrait) {
+      if (isPhone && sh >= 812) {
+        var needTop = isIsland ? (sh === 874 || sh >= 956 ? 62 : 59) : 48;
+        if (env.t < (isIsland ? 54 : 40)) topFb = needTop;
+        if (env.b < 20) botFb = 24;
+      } else if (isPhone) {
+        if (env.t < 20 && sh - window.innerHeight < 16) topFb = 20;
+      } else {
+        if (env.t < 20 && sh - window.innerHeight < 16) topFb = 24;
+      }
+    } else if (isPhone && sh >= 812) {
+      var needSide = isIsland ? (sh === 874 || sh >= 956 ? 62 : 59) : 48;
+      if (env.l < 20 && env.r < 20) sideFb = needSide;
+    }
+  }
+  root.setProperty('--safe-top-fb', topFb + 'px');
+  root.setProperty('--safe-bottom-fb', botFb + 'px');
+  root.setProperty('--safe-side-fb', sideFb + 'px');
+}
+function onViewportChange(){ syncSafeArea(); if (G) layout(); }
+window.addEventListener('resize', onViewportChange);
+window.addEventListener('orientationchange', function(){ onViewportChange(); setTimeout(onViewportChange, 150); setTimeout(onViewportChange, 400); });
+if (window.visualViewport) window.visualViewport.addEventListener('resize', onViewportChange);
 function showInstall(){
   if (installPrompt) {
     var pr = installPrompt; installPrompt = null;
@@ -460,14 +591,17 @@ function showBoard(level){
 }
 
 function showHowTo(){
+  var retut = save.tutDone ? '<button class="btn" id="mTut">重看第 1 關教學</button>' : '';
   openModal('<h2>怎麼玩？</h2>'+
    '<p><b>1. 準備：</b>看地形和敵軍預告，挑 6 到 8 張原生動物卡和 2 張巡守員技能卡。</p>'+
-   '<p><b>2. 部署：</b>把卡牌<b>拖曳</b>到格子上（也可以先點卡牌、再點格子）。每張卡要花生態能量 ⚡，能量每秒會自己增加。拖曳時<b>亮綠色</b>格子是適合的地形，<b>亮紅色</b>格子戰力減半。<b>長按卡牌</b>（電腦按右鍵）可以看牠的技能、擅長對付誰、要小心誰。</p>'+
+   '<p><b>2. 部署：</b>把卡牌<b>拖曳</b>到格子上（也可以先點卡牌、再點格子）。每張卡要花生態能量 ⚡，能量每秒會自己增加。拖曳時<b>亮綠色</b>格子是適合的地形，<b>亮紅色</b>格子戰力減半。<b>長按卡牌</b>（電腦按右鍵）或<b>點場上的動物／外來種</b>可以看技能與即時狀態。</p>'+
    '<p><b>3. 防守：</b>外來種從右邊進攻，走到最左邊的「核心棲地」就會扣生物多樣性指數。</p>'+
    '<p><b>4. 大絕招：</b>打倒外來種會讓「人類影響計量表」變綠，集滿後把「移除團隊」拖到敵人最多的地方！</p>'+
    '<p><b>5. 過關：</b>擋完 3 波且指數 ≥ 60% 就過關，≥ 90% 是三星完美保育。通關會解鎖生態圖鑑。</p>'+
-   '<button class="btn primary" id="mOk">知道了</button>');
+   '<div class="row-actions"><button class="btn primary" id="mOk">知道了</button>'+retut+'</div>');
   document.getElementById('mOk').onclick = closeModal;
+  var mt = document.getElementById('mTut');
+  if (mt) mt.onclick = function(){ save.tutDone = false; persist(); closeModal(); var L = LEVELS[0]; deck = {level:1, natives:L.rec.natives.slice(), skills:L.rec.skills.slice()}; startGame(L); };
 }
 
 /* =================== PREP =================== */
@@ -498,9 +632,10 @@ function showPrep(id){
    '</div>'+
    '<div class="panel"><h2>步驟 3：挑選原生動物 <span class="counter" id="nCount"></span></h2><p class="hint">'+L.recText+'</p><div class="pick-grid" id="nGrid"></div></div>'+
    '<div class="panel"><h2>巡守員技能卡 <span class="counter" id="sCount"></span></h2><div class="pick-grid" id="sGrid"></div></div>'+
-   '<div class="sticky-go"><button class="btn small" id="useRec">用建議牌組</button><button class="btn primary" id="go">開始守護 →</button></div>'+
+   '<div class="sticky-go"><div class="cov-row" id="covRow"></div><div class="sticky-actions"><button class="btn small" id="useRec">用建議牌組</button><button class="btn primary" id="go">開始守護 →</button></div></div>'+
   '</div></div>';
   window.scrollTo(0,0);
+  var uniqTerr = L.rows.filter(function(t, i, a){ return a.indexOf(t) === i; });
   function draw(){
     var nG = document.getElementById('nGrid'), sG = document.getElementById('sGrid');
     nG.innerHTML = L.pool.map(function(k){ var N=NATIVES[k], on=deck.natives.indexOf(k)>=0;
@@ -515,13 +650,18 @@ function showPrep(id){
     var nc = document.getElementById('nCount'), sc = document.getElementById('sCount');
     nc.textContent = deck.natives.length+' / 6～8 張'; nc.classList.toggle('bad', deck.natives.length<6);
     sc.textContent = deck.skills.length+' / 2 張'; sc.classList.toggle('bad', deck.skills.length!==2);
+    var cov = document.getElementById('covRow');
+    if (cov) cov.innerHTML = '<span style="color:var(--ink2);font-weight:700">地形覆蓋：</span>' + uniqTerr.map(function(t){
+      var cnt = deck.natives.filter(function(k){ return NATIVES[k].terr.indexOf(t) >= 0; }).length;
+      return '<span class="cov '+(cnt?'ok':'miss')+'">'+TERR[t].ic+' '+TERR[t].name+(cnt?' '+cnt:' 缺')+'</span>';
+    }).join('');
     document.getElementById('go').disabled = deck.natives.length<6 || deck.natives.length>8 || deck.skills.length!==2;
     nG.querySelectorAll('.pick').forEach(function(b){ b.onclick=function(){ var k=b.dataset.k, i=deck.natives.indexOf(k);
-      if (i>=0) deck.natives.splice(i,1); else if (deck.natives.length<8) deck.natives.push(k); else { b.classList.add('shake'); setTimeout(function(){b.classList.remove('shake');},300); return; }
-      draw(); }; });
+      if (i>=0) deck.natives.splice(i,1); else if (deck.natives.length<8) deck.natives.push(k); else { b.classList.add('shake'); SFX.play('warn'); setTimeout(function(){b.classList.remove('shake');},300); return; }
+      SFX.play('tap'); draw(); }; });
     sG.querySelectorAll('.pick').forEach(function(b){ b.onclick=function(){ var k=b.dataset.k, i=deck.skills.indexOf(k);
       if (i>=0) deck.skills.splice(i,1); else { if (deck.skills.length>=2) deck.skills.shift(); deck.skills.push(k); }
-      draw(); }; });
+      SFX.play('tap'); draw(); }; });
   }
   draw();
   document.getElementById('back').onclick = showHome;
@@ -572,8 +712,10 @@ var G = null, rafId = 0, lastTs = 0, uid = 0;
 
 function startGame(L, noTut){
   closeModal();
-  document.body.style.overflow = 'hidden'; document.documentElement.classList.add('lock');
   window.scrollTo(0,0);
+  document.documentElement.scrollTop = 0; document.body.scrollTop = 0;
+  document.body.style.overflow = 'hidden'; document.documentElement.classList.add('lock');
+  syncSafeArea();
   G = {
     L:L, t:0, energy:L.startEnergy||50, bio:100, meter:30, speed:1, paused:false, over:false,
     units:[], enemies:[], projs:[], drops:[],
@@ -593,23 +735,23 @@ function startGame(L, noTut){
   cancelAnimationFrame(rafId);
   rafId = requestAnimationFrame(loop);
 }
-function stopGame(){ cancelAnimationFrame(rafId); if (G && G.ro) G.ro.disconnect(); G = null; window.removeEventListener('resize', layout); }
+function stopGame(){ cancelAnimationFrame(rafId); if (G && G.ro) G.ro.disconnect(); G = null; }
 
 function buildBattle(){
   var L = G.L;
   var cells = '';
   for (var r=0;r<5;r++) for (var c=0;c<9;c++) cells += '<div class="cell '+L.rows[r]+((r+c)%2?' alt':'')+'" data-r="'+r+'" data-c="'+c+'"></div>';
-  var handHtml = G.hand.map(function(k){ var N=NATIVES[k]; return '<div class="card" tabindex="0" role="button" title="長按看說明" aria-label="'+N.name+' 能量 '+N.cost+'，適合'+N.terr.map(function(t){return TERR[t].name;}).join('、')+'" data-card="n:'+k+'">'+tok(N)+'<span class="nm">'+N.name+'</span><span class="cs">⚡'+N.cost+'</span><span class="dots">'+terrDots(N.terr)+'</span><span class="cdv"></span></div>'; }).join('') +
-    G.skills.map(function(k){ var S=SKILLS[k]; return '<div class="card skill" tabindex="0" role="button" aria-label="'+S.name+' 能量 '+S.cost+'" data-card="s:'+k+'"><span class="tok">'+S.emoji+'</span><span class="nm">'+S.name+'</span><span class="cs">⚡'+S.cost+'</span><span class="cdv"></span></div>'; }).join('') +
+  var handHtml = G.hand.map(function(k){ var N=NATIVES[k]; return '<div class="card" tabindex="0" role="button" title="長按看說明" aria-label="'+N.name+' 能量 '+N.cost+'，適合'+N.terr.map(function(t){return TERR[t].name;}).join('、')+'" data-card="n:'+k+'">'+tok(N)+'<span class="nm">'+N.name+'</span><span class="cs">⚡'+N.cost+'</span><span class="dots">'+terrDots(N.terr)+'</span><span class="cdv"></span><span class="cdt"></span></div>'; }).join('') +
+    G.skills.map(function(k){ var S=SKILLS[k]; return '<div class="card skill" tabindex="0" role="button" aria-label="'+S.name+' 能量 '+S.cost+'" data-card="s:'+k+'"><span class="tok">'+S.emoji+'</span><span class="nm">'+S.name+'</span><span class="cs">⚡'+S.cost+'</span><span class="cdv"></span><span class="cdt"></span></div>'; }).join('') +
     '<div class="card tool" tabindex="0" role="button" aria-label="撤回動物，退還一半能量" data-card="t:retreat"><span class="tok">🧺</span><span class="nm">撤回</span><span class="cs" style="color:var(--ink2)">退一半</span></div>';
   app.innerHTML =
   '<div id="battle">'+
    '<div class="hud">'+
-    '<div class="pill"><span class="lab">生態能量</span><span class="energy" id="hEnergy">50</span></div>'+
+    '<div class="pill en"><span class="lab">生態能量</span><span class="energy" id="hEnergy">50</span></div>'+
     '<div class="pill bio"><span class="lab">生物多樣性</span><div class="bar"><i id="hBio" style="width:100%"></i><span class="m60"></span><span class="m90"></span></div><span class="val" id="hBioV">100%</span></div>'+
-    '<div class="pill wave"><span class="lab">'+L.region+'</span><span class="val" id="hWave">準備中</span></div>'+
+    '<div class="pill wave" id="pWave" role="button" tabindex="0"><span class="lab">'+L.region+'</span><span class="val" id="hWave">準備中</span></div>'+
     '<div class="pill meter"><span class="lab">人類影響</span><div class="bar"><i id="hMeter" style="width:30%"></i></div><button class="ult" id="ult" data-card="u:ult" aria-label="公民科學家移除團隊">🧑‍🔬 移除團隊</button></div>'+
-    '<div class="ctrl"><button id="bSpeed" aria-label="兩倍速">⏩</button><button id="bPause" aria-label="暫停">⏸</button></div>'+
+    '<div class="ctrl"><button id="bMute" aria-label="音效開關">🔊</button><button id="bSpeed" aria-label="兩倍速">⏩</button><button id="bPause" aria-label="暫停">⏸</button></div>'+
    '</div>'+
    '<div class="tipbar" id="toast" role="status" aria-live="polite">'+IDLE_TIP+'</div>'+
    '<div class="board-area" id="area"><div class="board-wrap"><div class="core" id="core">🏞️ 核心棲地</div><div class="board" id="board"><div class="cells">'+cells+'</div></div></div>'+
@@ -622,12 +764,30 @@ function buildBattle(){
     var fx = document.createElement('div'); fx.className='rowfx'; fx.id='rowfx'+i; board.appendChild(fx);
     var lab = document.createElement('div'); lab.className='rowlab'; lab.textContent = TERR[L.rows[i]].ic+' '+TERR[L.rows[i]].name; lab.dataset.r=i; board.appendChild(lab);
   }
+  syncSafeArea();
+  syncMuteBtn();
   layout();
-  window.addEventListener('resize', layout);
   if (window.ResizeObserver) { G.ro = new ResizeObserver(function(){ layout(); }); G.ro.observe(document.getElementById('area')); }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
-  document.getElementById('bPause').onclick = function(){ pauseMenu(); };
-  document.getElementById('bSpeed').onclick = function(){ G.speed = G.speed===1?2:1; this.classList.toggle('on', G.speed===2); };
+  document.getElementById('bMute').onclick = function(){ SFX.toggle(); };
+  document.getElementById('bPause').onclick = function(){ SFX.play('tap'); pauseMenu(); };
+  document.getElementById('bSpeed').onclick = function(){ G.speed = G.speed===1?2:1; this.classList.toggle('on', G.speed===2); SFX.play('tap'); };
+  var skipWave = function(){
+    if (!G || G.over || G.paused || G.tut) return;
+    if (G.phase !== 'prep' && G.phase !== 'break') return;
+    var bonus = Math.min(40, Math.max(5, Math.round(G.timer * 2)));
+    G.energy = Math.min(999, G.energy + bonus);
+    tip('提前開戰！立即獲得 +' + bonus + '⚡ 準備能量。');
+    startWave(G.phase === 'prep' ? 0 : G.wi + 1);
+  };
+  var pw = document.getElementById('pWave');
+  pw.onclick = skipWave;
+  pw.addEventListener('keydown', function(e){ if (e.key==='Enter'||e.key===' ') { e.preventDefault(); skipWave(); } });
+  document.getElementById('battle').addEventListener('pointerdown', function(e){
+    if (!G || !G.sel) return;
+    if (e.target.closest('#board, #hand, #ult')) return;
+    setSel(null);
+  });
   document.querySelectorAll('#hand .card, #ult').forEach(bindCard);
   board.addEventListener('pointerup', onBoardTap);
 }
@@ -669,7 +829,8 @@ function bindCard(el){
   el.addEventListener('pointerdown', function(e){
     if (!G || G.over) return;
     e.preventDefault();
-    drag = {id:id, el:el, x0:e.clientX, y0:e.clientY, moving:false, ghost:null, pid:e.pointerId};
+    var oy = e.pointerType === 'touch' ? Math.min(44, Math.max(32, Math.round(G.cell * 0.72))) : 0;
+    drag = {id:id, el:el, x0:e.clientX, y0:e.clientY, oy:oy, moving:false, ghost:null, pid:e.pointerId};
     try { el.setPointerCapture(e.pointerId); } catch(err) {}
     if (id[0]==='n' || id[0]==='s') {
       el.classList.add('press');
@@ -682,7 +843,7 @@ function bindCard(el){
     if (drag.long) return;
     if (!drag.moving && Math.hypot(e.clientX-drag.x0, e.clientY-drag.y0) > 8) {
       clearTimeout(drag.lp); el.classList.remove('press');
-      if (!canUse(id)) { shake(el); drag=null; return; }
+      if (!canUse(id)) { shake(el); SFX.play('warn'); drag=null; return; }
       drag.moving = true; setSel(null); document.body.classList.add('dragging');
       var g = document.createElement('div'); g.className='ghost tok'+(id[0]==='n'?'':' inv');
       var ci = cardInfo(id);
@@ -691,8 +852,9 @@ function bindCard(el){
       document.body.appendChild(g); drag.ghost = g;
     }
     if (drag.moving) {
-      drag.ghost.style.left = e.clientX+'px'; drag.ghost.style.top = e.clientY+'px';
-      var rc = cellAt(e.clientX, e.clientY);
+      var ty = e.clientY - drag.oy;
+      drag.ghost.style.left = e.clientX+'px'; drag.ghost.style.top = ty+'px';
+      var rc = cellAt(e.clientX, ty);
       highlight(id, rc);
     }
   });
@@ -703,12 +865,13 @@ function bindCard(el){
     if (d.long) return;
     if (d.ghost) d.ghost.remove();
     if (d.moving) {
-      var rc = cellAt(e.clientX, e.clientY);
+      var rc = cellAt(e.clientX, e.clientY - d.oy);
       clearHL();
       if (rc && e.type==='pointerup') useCard(id, rc[0], rc[1]);
     } else if (e.type==='pointerup') {
-      if (G.sel===id) setSel(null);
-      else if (canUse(id)) setSel(id); else shake(el);
+      if (G.sel===id) { setSel(null); SFX.play('tap'); }
+      else if (canUse(id)) { setSel(id); SFX.play('tap'); }
+      else { shake(el); SFX.play('warn'); }
     }
   }
   el.addEventListener('pointerup', end);
@@ -806,8 +969,70 @@ function showCardInfo(id){
     var S = ci.def;
     html = '<div class="info-card"><h2>'+S.emoji+' '+S.name+'</h2><p>⚡'+S.cost+' · 冷卻 '+S.cd+' 秒</p><p>'+S.desc+'</p><p style="color:var(--ink2);font-size:14px">'+(S.target==='row'?'拖到任何一列就會作用在整列。':'拖到外來種所在的格子上。')+'</p></div>';
   }
-  openModal(html+'<button class="btn primary" id="mOk">知道了</button>');
-  document.getElementById('mOk').onclick = function(){ closeModal(); if (G) { G.paused = wasPaused; lastTs = performance.now(); if (G.tut) tutStep(); } };
+  var resume = function(){ if (G) { G.paused = wasPaused; lastTs = performance.now(); if (G.tut) tutStep(); } };
+  openModal(html+'<button class="btn primary" id="mOk">知道了</button>', { onClose: resume });
+  document.getElementById('mOk').onclick = function(){ closeModal(true); };
+}
+var STATUS_DESC = {
+  occupied:['bad','🏠 樹洞被白尾八哥搶佔，暫停產出能量'],
+  sleep:['bad','💤 水質受污染或被搶食，暫停工作'],
+  helper:['good','💞 巢邊幫手：相鄰藍鵲加成，攻擊力 ×2'],
+  buff:['good','✨ 獲得夥伴光環，攻擊力提升'],
+  robin:['bad','🎵 被白腰鵲鴝干擾，攻速變慢'],
+  off:['bad','⚠️ 不適合這個地形，戰力減半'],
+  heal:['good','💚 正在幫周圍夥伴回血'],
+  sick:['bad','🤢 水質受污染，正在持續掉血']
+};
+function showBoardEntityInfo(kind, ent){
+  if (!G || G.over) return;
+  var wasPaused = G.paused;
+  G.paused = true;
+  var resume = function(){ if (G) { G.paused = wasPaused; lastTs = performance.now(); } };
+  var html = '';
+  if (kind === 'unit') {
+    var N = NATIVES[ent.k], R = ROLE[ent.k] || {role:''};
+    var on = N.terr.indexOf(G.L.rows[ent.r]) >= 0;
+    var chips = [];
+    chips.push('<span class="status-chip '+(on?'good':'bad')+'">'+(on?'✓ 適合此地形':'⚠️ 非適合地形（戰力減半）')+'</span>');
+    if (ent.state && STATUS_DESC[ent.state]) chips.push('<span class="status-chip '+STATUS_DESC[ent.state][0]+'">'+STATUS_DESC[ent.state][1]+'</span>');
+    if (ent.healT > G.t) chips.push('<span class="status-chip good">💚 正在回復生命</span>');
+    if (G.guarded && G.guarded(ent)) chips.push('<span class="status-chip good">🛡️ 泡泡護盾：受傷 −30%</span>');
+    var refund = Math.floor(N.cost / 2);
+    html = '<div class="info-card"><div style="display:flex;gap:12px;align-items:center">'+tok(N).replace('class="tok','style="width:60px;height:60px;font-size:34px;flex:0 0 auto" class="tok')+
+      '<div><h2 style="margin:0">'+N.name+'</h2><div style="color:var(--ink2);font-size:14px">'+R.role+' · 生命 '+Math.ceil(ent.hp)+' / '+ent.max+'</div></div></div>'+
+      '<div class="status-list">'+chips.join('')+'</div>'+
+      '<h3>技能【'+N.skill+'】</h3><p style="margin:2px 0 6px">'+N.desc+'</p></div>'+
+      '<div class="row-actions"><button class="btn primary" id="mOk">繼續守護</button>'+
+      (ent.k!=='wuto' ? '<button class="btn" id="mRet">🧺 撤回（退 ⚡'+refund+'）</button>' : '')+'</div>';
+    openModal(html, { onClose: resume });
+    document.getElementById('mOk').onclick = function(){ closeModal(true); };
+    var ret = document.getElementById('mRet');
+    if (ret) ret.onclick = function(){
+      closeModal();
+      if (G && G.grid[ent.r][ent.c] === ent) {
+        G.energy += refund;
+        floatText(ent.c+.5, ent.r, '+'+refund+'⚡', 'var(--sun-d)');
+        SFX.play('coin');
+        removeUnit(ent);
+      }
+      resume();
+    };
+    return;
+  }
+  var E = ENEMIES[ent.k];
+  var echips = ['<span class="status-chip bad">突破扣 '+E.breach+'% 生物多樣性</span>'];
+  if (ent.burrowed) echips.push('<span class="status-chip">🕳️ 鑽土躲避攻擊中</span>');
+  if (ent.stun > G.t) echips.push('<span class="status-chip good">💫 暈眩中（剩 '+Math.ceil(ent.stun-G.t)+' 秒）</span>');
+  if (ent.slow > G.t) echips.push('<span class="status-chip good">🫧 緩速中</span>');
+  if (ent.mark > G.t) echips.push('<span class="status-chip good">🎯 領角鴞標記（受傷 +30%）</span>');
+  if (ent.k==='dog' && G.t < G.rageUntil) echips.push('<span class="status-chip bad">🔥 狂暴加速中</span>');
+  html = '<div class="info-card"><div style="display:flex;gap:12px;align-items:center">'+tok(E, true).replace('class="tok','style="width:60px;height:60px;font-size:34px;flex:0 0 auto" class="tok')+
+    '<div><h2 style="margin:0">'+E.name+'</h2><div style="color:var(--ink2);font-size:14px">外來入侵種 · 生命 '+Math.ceil(ent.hp)+' / '+ent.max+'</div></div></div>'+
+    '<div class="status-list">'+echips.join('')+'</div>'+
+    '<div class="warn" style="font-weight:500">💡 '+E.tip+'</div></div>'+
+    '<button class="btn primary" id="mOk">繼續守護</button>';
+  openModal(html, { onClose: resume });
+  document.getElementById('mOk').onclick = function(){ closeModal(true); };
 }
 function shake(el){ el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
 function setSel(id){
@@ -829,40 +1054,81 @@ function highlight(id, rc){
   if (ci.type==='n') {
     for (var r=0;r<5;r++) for (var c=0;c<9;c++) if (!G.grid[r][c]) cellEl(r,c).classList.add(ci.def.terr.indexOf(L.rows[r])>=0?'ok':'meh');
     if (rc && !G.grid[rc[0]][rc[1]]) cellEl(rc[0],rc[1]).classList.add('hot');
-  } else if (rc) {
-    var cells = [];
-    if (ci.type==='t') { if (G.grid[rc[0]][rc[1]]) cells.push(rc); }
-    else if (ci.type==='u') { for (var dr=-1;dr<=1;dr++) for (var dc=-1;dc<=1;dc++) cells.push([rc[0]+dr, rc[1]+dc]); }
-    else if (SKILLS[ci.k].target==='row') { for (var c2=0;c2<9;c2++) cells.push([rc[0],c2]); }
-    else cells.push(rc);
-    cells.forEach(function(p){ if (p[0]>=0&&p[0]<5&&p[1]>=0&&p[1]<9) cellEl(p[0],p[1]).classList.add('tgt'); });
+    return;
+  }
+  if (ci.type==='t') {
+    for (var r2=0;r2<5;r2++) for (var c2=0;c2<9;c2++) if (G.grid[r2][c2] && G.grid[r2][c2].k!=='wuto') cellEl(r2,c2).classList.add('tgt');
+    if (rc && G.grid[rc[0]][rc[1]] && G.grid[rc[0]][rc[1]].k!=='wuto') cellEl(rc[0],rc[1]).classList.add('hot');
+    return;
+  }
+  if (ci.type==='s' && ci.k==='trap') {
+    G.enemies.forEach(function(e){
+      var ec = Math.max(0, Math.min(8, Math.floor(e.x)));
+      if (cellEl(e.r, ec)) cellEl(e.r, ec).classList.add('tgt');
+    });
+    if (rc && cellEl(rc[0], rc[1])) { cellEl(rc[0], rc[1]).classList.add('tgt'); cellEl(rc[0], rc[1]).classList.add('hot'); }
+    return;
+  }
+  if (ci.type==='u') {
+    if (rc) {
+      for (var dr=-1;dr<=1;dr++) for (var dc=-1;dc<=1;dc++) {
+        var rr=rc[0]+dr, cc=rc[1]+dc;
+        if (rr>=0&&rr<5&&cc>=0&&cc<9) cellEl(rr,cc).classList.add('tgt');
+      }
+      cellEl(rc[0], rc[1]).classList.add('hot');
+    } else {
+      G.enemies.forEach(function(e){
+        var ec = Math.max(0, Math.min(8, Math.floor(e.x)));
+        if (cellEl(e.r, ec)) cellEl(e.r, ec).classList.add('tgt');
+      });
+    }
+    return;
+  }
+  if (rc) {
+    for (var c3=0;c3<9;c3++) cellEl(rc[0], c3).classList.add('tgt');
+  } else {
+    var rows = [];
+    if (ci.k==='clean') { for (var r3=0;r3<5;r3++) if (G.polluted && G.polluted[r3]) rows.push(r3); }
+    else { G.enemies.forEach(function(e){ if (rows.indexOf(e.r)<0) rows.push(e.r); }); }
+    if (!rows.length) rows = [0,1,2,3,4];
+    rows.forEach(function(r4){ for (var c4=0;c4<9;c4++) cellEl(r4, c4).classList.add('tgt'); });
   }
 }
 function onBoardTap(e){
-  if (!G || G.over || drag) return;
+  if (!G || G.over || drag || e.button === 2) return;
   var rc = cellAt(e.clientX, e.clientY); if (!rc) return;
   if (G.sel) { var ok = useCard(G.sel, rc[0], rc[1]); if (ok) setSel(null); return; }
   var u = G.grid[rc[0]][rc[1]];
-  if (u && u.k==='wuto') migrate(u);
+  if (u && u.k==='wuto') { migrate(u); return; }
+  var b = document.getElementById('board').getBoundingClientRect();
+  var gx = (e.clientX - b.left) / G.cell;
+  var hitE = null, bd = 0.65;
+  G.enemies.forEach(function(en){ var d = Math.abs(en.x - gx); if (en.r === rc[0] && d < bd) { bd = d; hitE = en; } });
+  if (hitE) { SFX.play('tap'); showBoardEntityInfo('enemy', hitE); return; }
+  if (u) { SFX.play('tap'); showBoardEntityInfo('unit', u); }
 }
 document.addEventListener('pointermove', function(e){ if (G && G.sel && !drag && e.pointerType==='mouse') { var rc = cellAt(e.clientX,e.clientY); if (G.sel[0]!=='n') highlight(G.sel, rc); else { highlight(G.sel, rc); } } });
 
 function useCard(id, r, c){
-  if (!canUse(id)) return false;
+  if (!canUse(id)) { SFX.play('warn'); return false; }
   var ci = cardInfo(id);
   if (ci.type==='n') {
-    if (G.grid[r][c]) { tip('這一格已經有動物了。'); return false; }
+    if (G.grid[r][c]) { tip('這一格已經有動物了。'); SFX.play('warn'); return false; }
     G.energy -= ci.cost; G.cds[id] = ci.cd;
     placeUnit(ci.k, r, c);
-    if (ci.def.terr.indexOf(G.L.rows[r])<0) tip(ci.def.name+' 不適合「'+TERR[G.L.rows[r]].name+'」，戰力只剩一半！下次放到'+ci.def.terr.map(function(t){return TERR[t].name;}).join('或')+'。');
+    if (ci.def.terr.indexOf(G.L.rows[r])<0) {
+      SFX.play('warn');
+      tip(ci.def.name+' 不適合「'+TERR[G.L.rows[r]].name+'」，戰力只剩一半！下次放到'+ci.def.terr.map(function(t){return TERR[t].name;}).join('或')+'。');
+    } else SFX.play('place');
     return true;
   }
   if (ci.type==='t') {
     var u = G.grid[r][c];
-    if (!u) { tip('點一隻你部署的動物來撤回。'); return false; }
-    if (u.k==='wuto') { tip('烏頭翁不能撤回，點牠可以暫時遷徙。'); return false; }
+    if (!u) { tip('點一隻你部署的動物來撤回。'); SFX.play('warn'); return false; }
+    if (u.k==='wuto') { tip('烏頭翁不能撤回，點牠可以暫時遷徙。'); SFX.play('warn'); return false; }
     var refund = Math.floor(NATIVES[u.k].cost/2); G.energy += refund;
     floatText(c+.5, r, '+'+refund+'⚡', 'var(--sun-d)');
+    SFX.play('coin');
     removeUnit(u); return true;
   }
   if (ci.type==='u') {
@@ -874,18 +1140,21 @@ function useCard(id, r, c){
     net.style.cssText='left:'+(c0*G.cell)+'px;top:'+(r0*G.cell)+'px;width:'+((c1-c0+1)*G.cell)+'px;height:'+((r1-r0+1)*G.cell)+'px';
     document.getElementById('board').appendChild(net); setTimeout(function(){ net.remove(); }, 1000);
     floatText(c+.5, r, n? '移除 '+n+' 隻！' : '這裡沒有外來種', 'var(--leaf-d)');
+    SFX.play('skill');
     return true;
   }
   var S = SKILLS[ci.k];
   if (ci.k==='trap') {
     var best=null, bd=9;
     G.enemies.forEach(function(e){ var d=Math.abs(e.x-(c+.5)); if (e.r===r && d<0.9 && d<bd) { bd=d; best=e; } });
-    if (!best) { tip('陷阱籠要放在外來種所在的格子上。'); return false; }
+    if (!best) { tip('陷阱籠要放在外來種所在的格子上。'); SFX.play('warn'); return false; }
     G.energy -= S.cost; G.cds[id]=S.cd;
     killEnemy(best, true); floatText(c+.5, r, '捕捉！', 'var(--leaf-d)');
+    SFX.play('skill');
     return true;
   }
   G.energy -= S.cost; G.cds[id]=S.cd;
+  SFX.play('skill');
   var fl = document.createElement('div'); fl.className='rowflash';
   fl.style.cssText='top:'+(r*G.cell)+'px;height:'+G.cell+'px;background:'+(ci.k==='clean'?'rgba(127,203,234,.8)':'rgba(255,236,140,.85)');
   document.getElementById('board').appendChild(fl); setTimeout(function(){ fl.remove(); }, 900);
@@ -901,9 +1170,10 @@ function useCard(id, r, c){
 }
 
 function migrate(u){
-  if (u.hybrid) { tip('這隻已經被同化成雜頭翁了。'); return; }
-  if (u.migCd > G.t) { tip('烏頭翁還在休息，'+Math.ceil(u.migCd-G.t)+' 秒後才能再遷徙。'); return; }
+  if (u.hybrid) { tip('這隻已經被同化成雜頭翁了。'); SFX.play('warn'); return; }
+  if (u.migCd > G.t) { tip('烏頭翁還在休息，'+Math.ceil(u.migCd-G.t)+' 秒後才能再遷徙。'); SFX.play('warn'); return; }
   u.hiddenUntil = G.t + 6; u.migCd = G.t + 15;
+  SFX.play('skill');
   floatText(u.c+.5, u.r, '暫時遷徙！', 'var(--sea)');
 }
 
@@ -946,8 +1216,12 @@ function killEnemy(e, removed){
   var i = G.enemies.indexOf(e); if (i<0) return;
   G.enemies.splice(i,1); e.el.remove();
   G.kills++;
+  var wasReady = G.meter >= 100;
   G.meter = Math.min(100, G.meter + (e.k==='ant'?2:6));
-  if (G.meter>=100 && !G.ultTipShown) { G.ultTipShown=true; tip('計量表轉綠了！把右上角的「移除團隊」拖到外來種最多的地方！'); }
+  if (!wasReady && G.meter>=100) {
+    SFX.play('ultReady');
+    if (!G.ultTipShown) { G.ultTipShown=true; tip('計量表轉綠了！把右上角的「移除團隊」拖到外來種最多的地方！'); }
+  } else if (!removed) SFX.play('kill');
   if (!removed) floatText(e.x, e.r, '驅離！', 'var(--leaf-d)');
 }
 function damageEnemy(e, d){
@@ -991,6 +1265,7 @@ function startWave(i){
   var gap = (W.dur-4)/Math.max(1,items.length);
   G.queue = items.map(function(k,idx){ return {at: 2 + idx*gap + Math.random()*gap*.4, k:k}; });
   banner('第 '+(i+1)+' 波入侵！');
+  SFX.play('wave');
   if (W.event) {
     var ev = EVENTS[W.event];
     G.meter = Math.max(0, G.meter-30);
@@ -1005,8 +1280,9 @@ function startWave(i){
       }});
     }
     G.paused = true;
-    openModal('<div style="font-size:40px">⚠️</div><h2>'+ev.title+'</h2><p>'+ev.body+'</p><div class="warn">'+ev.tip+'</div><div class="real">'+ev.real+'</div><p style="font-size:13px;color:var(--ink2)">人類影響計量表 −30，偏向紅色。</p><button class="btn primary" id="mOk">我知道了，繼續守護！</button>');
-    document.getElementById('mOk').onclick = function(){ closeModal(); G.paused=false; lastTs=performance.now(); };
+    var resumeEv = function(){ if (G) { G.paused=false; lastTs=performance.now(); } };
+    openModal('<div style="font-size:40px">⚠️</div><h2>'+ev.title+'</h2><p>'+ev.body+'</p><div class="warn">'+ev.tip+'</div><div class="real">'+ev.real+'</div><p style="font-size:13px;color:var(--ink2)">人類影響計量表 −30，偏向紅色。</p><button class="btn primary" id="mOk">我知道了，繼續守護！</button>', { onClose: resumeEv });
+    document.getElementById('mOk').onclick = function(){ closeModal(true); };
   }
 }
 
@@ -1098,6 +1374,7 @@ function update(dt){
         G.breachBy = G.breachBy || {}; G.breachBy[e.k] = (G.breachBy[e.k]||0) + 1;
         var i = G.enemies.indexOf(e); G.enemies.splice(i,1); e.el.remove();
         var core = document.getElementById('core'); core.classList.remove('hit'); void core.offsetWidth; core.classList.add('hit');
+        SFX.play('hit');
         floatText(.4, e.r, '−'+E.breach+'%', 'var(--alert)');
       }
     }
@@ -1115,7 +1392,7 @@ function update(dt){
       if (u.occupied) { u.state='occupied'; return; }
       if (u.k==='spoonbill' && (polluted[u.r]||hungryAt(u))) { u.state = 'sleep'; return; }
       u.timer += dt*mult;
-      if (u.timer >= N.every) { u.timer=0; G.energy=Math.min(999,G.energy+N.amt); floatText(u.c+.5, u.r, '+'+N.amt+'⚡', 'var(--sun-d)'); }
+      if (u.timer >= N.every) { u.timer=0; G.energy=Math.min(999,G.energy+N.amt); SFX.play('coin'); floatText(u.c+.5, u.r, '+'+N.amt+'⚡', 'var(--sun-d)'); }
     } else if (N.kind==='indicator') {
       if (u.hybrid) return;
       var near = u.hiddenUntil<=G.t && G.enemies.some(function(e){ return e.k==='hwt' && Math.abs(e.r-u.r)<=1 && Math.abs(e.x-(u.c+.5))<=1.5; });
@@ -1208,16 +1485,27 @@ function render(){
   document.getElementById('hBioV').textContent = Math.round(G.bio)+'%';
   document.getElementById('hMeter').style.width = G.meter+'%';
   var ult = document.getElementById('ult'); ult.classList.toggle('ready', G.meter>=100);
-  var wv = document.getElementById('hWave');
-  if (G.phase==='prep') wv.textContent = '入侵倒數 '+Math.ceil(G.timer)+' 秒';
-  else if (G.phase==='break') wv.textContent = '第 '+(G.wi+2)+' 波倒數 '+Math.ceil(G.timer)+' 秒';
-  else wv.textContent = '第 '+(G.wi+1)+' / '+G.L.waves.length+' 波';
+  var wv = document.getElementById('hWave'), pw = document.getElementById('pWave');
+  var canSkip = (G.phase==='prep' || G.phase==='break') && !G.tut;
+  if (pw) pw.classList.toggle('can-skip', canSkip);
+  var wvHtml;
+  if (G.phase==='prep') wvHtml = '倒數 '+Math.ceil(G.timer)+'s' + (canSkip ? '<span class="skip-tag">▶開戰</span>' : '');
+  else if (G.phase==='break') wvHtml = '第'+(G.wi+2)+'波 '+Math.ceil(G.timer)+'s' + (canSkip ? '<span class="skip-tag">▶開戰</span>' : '');
+  else {
+    var rem = G.enemies.length + G.drops.length;
+    for (var qi=0;qi<G.queue.length;qi++) rem += ENEMIES[G.queue[qi].k].group || 1;
+    wvHtml = '第 '+(G.wi+1)+'/'+G.L.waves.length+' 波 · 剩 '+rem+' 隻';
+  }
+  if (wvHtml !== G._wvHtml) { G._wvHtml = wvHtml; wv.innerHTML = wvHtml; }
   for (var r=0;r<5;r++){ var fx=document.getElementById('rowfx'+r); fx.className='rowfx'+(G.polluted&&G.polluted[r]?' polluted':(G.cleanUntil[r]>G.t?' clean':'')); }
   document.querySelectorAll('#hand .card').forEach(function(el){
     var id = el.dataset.card; if (id[0]==='t') return;
     var ci = cardInfo(id), cd = G.cds[id]||0;
     el.classList.toggle('poor', G.energy < ci.cost);
+    el.classList.toggle('cooling', cd > 0);
     el.querySelector('.cdv').style.height = (cd>0 ? (cd/ci.cd*100) : 0)+'%';
+    var cdt = el.querySelector('.cdt');
+    if (cdt) cdt.textContent = cd > 0 ? Math.ceil(cd)+'s' : '';
   });
   G.units.forEach(function(u){
     u.el.classList.toggle('damaged', u.hp<u.max);
@@ -1244,10 +1532,14 @@ function render(){
 function pauseMenu(){
   if (!G || G.over) return;
   G.paused = true;
-  openModal('<h2>暫停中</h2><p>休息一下，外來種也停下來了。</p><div class="row-actions"><button class="btn primary" id="mGo">繼續守護</button><button class="btn" id="mRe">重新開始</button><button class="btn" id="mHome">回關卡</button></div>');
-  document.getElementById('mGo').onclick = function(){ closeModal(); G.paused=false; lastTs=performance.now(); };
+  var resume = function(){ if (G && !G.over) { G.paused=false; lastTs=performance.now(); } };
+  openModal('<h2>暫停中</h2><p>休息一下，外來種也停下來了。</p><div class="row-actions"><button class="btn primary" id="mGo">繼續守護</button><button class="btn" id="mPrep">重新選卡</button><button class="btn" id="mRe">重新開始</button><button class="btn" id="mHome">回關卡</button></div><div class="row-actions"><button class="btn small" id="mMute"></button></div>', { onClose: resume });
+  syncMuteBtn();
+  document.getElementById('mGo').onclick = function(){ closeModal(true); };
+  document.getElementById('mPrep').onclick = function(){ var lid=G.L.id; closeModal(); stopGame(); showPrep(lid); };
   document.getElementById('mRe').onclick = function(){ var L=G.L; closeModal(); stopGame(); startGame(L); };
   document.getElementById('mHome').onclick = function(){ closeModal(); showHome(); };
+  document.getElementById('mMute').onclick = function(){ SFX.toggle(); };
 }
 
 function endGame(win, reason){
@@ -1255,6 +1547,7 @@ function endGame(win, reason){
   var L = G.L, bio = Math.round(G.bio);
   var alive = G.units.filter(function(u){ return !u.hybrid; }).length;
   if (win && bio < 60) { win = false; reason = '最後的生物多樣性指數只有 '+bio+'%，低於 60%。'; }
+  SFX.play(win ? 'win' : 'lose');
   var stars = win ? (bio>=90?3:bio>=75?2:1) : 0;
   var score = bio*10 + alive*50;
   var newly = [];
@@ -1273,6 +1566,16 @@ function endGame(win, reason){
     if (r && r.ok) el.textContent = '☁️ 成績已上傳' + (win ? '，這一關你的最高分是 ' + (r.best[L.id-1]||score) + ' 分' : '');
     else { el.textContent = errMsg(r) + (getPending().length ? '（之後會自動補傳）' : ''); el.classList.add('bad'); }
   };
+  var breachHtml = '';
+  if (G.breachBy && (!win || stars < 3)) {
+    var bKeys = Object.keys(G.breachBy).sort(function(a,b){ return G.breachBy[b] - G.breachBy[a]; }).slice(0, 3);
+    if (bKeys.length) {
+      breachHtml = '<p><b>突破核心棲地的外來種：</b></p><div class="breach-list">' + bKeys.map(function(k){
+        var E = ENEMIES[k];
+        return '<div class="breach-item">'+tok(E, true)+'<div><b>'+E.name+' ×'+G.breachBy[k]+'</b><small>'+E.tip+'</small></div></div>';
+      }).join('') + '</div>';
+    }
+  }
   var unl = newly.length ? '<p><b>解鎖了 '+newly.length+' 種生態圖鑑：</b></p><div class="unlock-row">'+newly.map(function(k){ return tok(NATIVES[k]||ENEMIES[k], !NATIVES[k]); }).join('')+'</div>' : '';
   var next = win && L.id<LEVELS.length ? '<button class="btn sun" id="rNext">下一關 →</button>' : '';
   setTimeout(function(){
@@ -1280,10 +1583,11 @@ function endGame(win, reason){
       '<div class="bigstars">'+(win?[0,1,2].map(function(i){ return '<span style="color:'+(i<stars?'var(--sun-d)':'#D5E0DA')+'">★</span>'; }).join(''):'<span>🌧️</span>')+'</div>'+
       (reason?'<div class="warn">'+reason+'</div>':'')+
       '<div class="stats"><div><b>'+bio+'%</b><small>生物多樣性</small></div><div><b>'+alive+'</b><small>原生種存活</small></div><div><b>'+score+'</b><small>總分</small></div></div>'+
+      breachHtml+
       (win?'':'<p style="color:var(--ink2)">小提示：'+L.recText.replace('建議：','')+'</p>')+
       unl+upLine+
       '<div class="slogan">不棄養・不放生・不餵食</div>'+
-      '<div class="row-actions">'+next+'<button class="btn primary" id="rAgain">再玩一次</button>'+(newly.length?'<button class="btn" id="rCodex">看圖鑑</button>':'')+'<button class="btn" id="rHome">回關卡</button></div>');
+      '<div class="row-actions">'+next+'<button class="btn primary" id="rAgain">再玩一次</button>'+(newly.length?'<button class="btn" id="rCodex">看圖鑑</button>':'')+'<button class="btn" id="rHome">回關卡</button></div>', { locked: true });
     document.getElementById('rAgain').onclick = function(){ closeModal(); stopGame(); showPrep(L.id); };
     document.getElementById('rHome').onclick = function(){ closeModal(); showHome(); };
     var rc = document.getElementById('rCodex'); if (rc) rc.onclick = function(){ closeModal(); showCodex(NATIVES[newly[0]]?'native':'inv'); };
@@ -1309,6 +1613,9 @@ function keepCodeInUrl(){
   if (location.search !== q || location.hash) { try { history.replaceState(null, '', location.pathname + q); } catch(e) {} }
 }
 function boot(){
+  syncSafeArea();
+  requestAnimationFrame(syncSafeArea);
+  setTimeout(syncSafeArea, 250);
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) { try { navigator.serviceWorker.register('sw.js'); } catch(e) {} }
   var code = urlParam('c'), inv = urlParam('i').trim().slice(0, 40);
   if (inv) lsSet('island-invite', inv);
