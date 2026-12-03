@@ -359,13 +359,16 @@ function menuConnect_() {
   const m = url.match(/^https:\/\/script\.google\.com\/macros\/s\/([A-Za-z0-9_-]+)\/exec$/);
   if (!m) return ui.alert('網址格式不對，要是 https://script.google.com/macros/s/…/exec');
   p.setProperty('API_URL', url);
-  const link = p.getProperty('SITE_URL') + '/#c=' + m[1];
+  const invite = p.getProperty('INVITE_CODE') || '';
+  // 用 ?c= 而不是 #c=：iPhone「加入主畫面」會保留網址參數，主畫面 App 才連得上
+  const link = p.getProperty('SITE_URL') + '/?c=' + m[1] + (invite ? '&i=' + encodeURIComponent(invite) : '');
   const html = HtmlService.createHtmlOutput(
     '<div style="font-family:sans-serif;text-align:center">' +
     '<p>把這個連結或 QR 碼給學生。每台裝置打開一次就會記住連線。</p>' +
     '<div id="qr" style="display:inline-block"></div>' +
     '<p><b>連線連結</b></p><textarea readonly style="width:100%;height:64px">' + link + '</textarea>' +
     '<p><b>連線碼</b>（不能掃碼時手動輸入）</p><textarea readonly style="width:100%;height:48px">' + m[1] + '</textarea>' +
+    (invite ? '<p style="font-size:13px">這個連結<b>已經包含邀請碼</b>，學生掃描後註冊不用再輸入。換邀請碼後請重新產生連結。</p>' : '<p style="font-size:13px">目前沒有設定邀請碼。設定後再產生一次，連結會自動帶入邀請碼。</p>') +
     '<p style="color:#a33;font-size:12px">請只分享給自己的學生，不要貼在公開的網站或社群。</p></div>' +
     '<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>' +
     '<script>new QRCode(document.getElementById("qr"),{text:' + JSON.stringify(link) + ',width:220,height:220});</script>'
@@ -390,7 +393,7 @@ function menuInvite_() {
   if (a.getSelectedButton() !== ui.Button.OK) return;
   const v = a.getResponseText().trim();
   if (v) p.setProperty('INVITE_CODE', v); else p.deleteProperty('INVITE_CODE');
-  ui.alert(v ? '已設定邀請碼：' + v : '已取消邀請碼。');
+  ui.alert(v ? '已設定邀請碼：' + v + '\n\n請重新按「產生連線連結與 QR 碼」，新的連結會自動帶入這個邀請碼。' : '已取消邀請碼。');
 }
 function menuToggleRegister_() {
   const p = props_(), closed = p.getProperty('REGISTER_OPEN') === '0';

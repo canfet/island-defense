@@ -226,7 +226,9 @@ function logout(){
 }
 function disconnect(){
   if (SESSION) { api('logout', {token:SESSION.token}); SESSION = null; lsSet('island-session', null); }
-  API = ''; lsSet('island-api', null); loadSave(); showHome();
+  API = ''; lsSet('island-api', null); lsSet('island-invite', null);
+  try { history.replaceState(null, '', location.pathname); } catch(e) {}
+  loadSave(); showHome();
 }
 /* 上傳失敗的成績先存起來，下次回首頁時補傳一筆 */
 function pendingKey(){ return 'island-pending:' + (SESSION ? SESSION.uid : ''); }
@@ -264,7 +266,7 @@ function closeModal(){ modal.hidden = true; dialog.innerHTML=''; }
 /* =================== HOME =================== */
 function showHome(){
   stopGame();
-  document.body.style.overflow = '';
+  document.body.style.overflow = ''; document.documentElement.classList.remove('lock');
   var lv = LEVELS.map(function(L){
     var lock = !unlocked(L.id);
     var mini = L.rows.map(function(t){ return '<div style="background:'+TERR[t].c+'"></div>'; }).join('');
@@ -325,7 +327,7 @@ function showConnect(){
     if (!url) { errEl.textContent = '連線碼格式不對，請確認有沒有複製完整。'; return; }
     go.disabled = true; go.textContent = '連線中…';
     connectWith(url).then(function(okk){
-      if (okk) { closeModal(); showHome(); showAuth('login'); }
+      if (okk) { keepCodeInUrl(); closeModal(); showHome(); showAuth('login'); }
       else { go.disabled = false; go.textContent = '連線'; errEl.textContent = '連不上，請確認連線碼正確、網路有通。'; }
     });
   });
@@ -337,12 +339,15 @@ function showAuth(mode){
     '<form id="fAuth" class="form"><label for="aName">暱稱</label><input id="aName" maxlength="12" autocomplete="username" required>'+
     '<label for="aPin">4 位數密碼</label><input id="aPin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="'+(reg?'new-password':'current-password')+'" type="password" required>'+
     '<div id="invWrap" hidden><label for="aInv">邀請碼（請問老師）</label><input id="aInv" autocomplete="off"></div>'+
+    (reg && lsGet('island-invite') ? '<p class="up" id="invNote">✓ 已經從老師的連結帶入邀請碼</p>' : '')+
     '<div class="err" id="fErr" role="alert"></div>'+
     '<div class="row-actions"><button class="btn primary" type="submit" id="aGo">'+(reg?'註冊':'登入')+'</button><button class="btn" type="button" id="mX">取消</button>'+
     '<button class="btn small" type="button" id="aSwap" style="margin-left:auto">'+(reg?'已經有帳號？登入':'還沒有帳號？註冊')+'</button></div></form>');
   document.getElementById('mX').onclick = closeModal;
   document.getElementById('aSwap').onclick = function(){ showAuth(reg?'login':'register'); };
-  if (reg) api('config').then(function(c){ if (c && c.ok) { CLOUD.config = c; var w = document.getElementById('invWrap'); if (w) w.hidden = !c.inviteRequired; } });
+  var savedInv = lsGet('island-invite') || '';
+  if (reg) { document.getElementById('aInv').value = savedInv;
+    api('config').then(function(c){ if (c && c.ok) { CLOUD.config = c; var w = document.getElementById('invWrap'); if (w) w.hidden = !c.inviteRequired || !!savedInv; } }); }
   document.getElementById('fAuth').addEventListener('submit', function(e){
     e.preventDefault();
     var name = document.getElementById('aName').value.trim(), pin = document.getElementById('aPin').value.trim();
@@ -353,6 +358,7 @@ function showAuth(mode){
       if (r && r.ok) { setSession(r); closeModal(); showHome(); return; }
       go.disabled = false; go.textContent = reg?'註冊':'登入';
       errEl.textContent = errMsg(r) + (r && r.error === 'bad_login' && r.left > 0 ? '（還可以試 '+r.left+' 次）' : '');
+      if (r && r.error === 'bad_invite') { lsSet('island-invite', null); var w = document.getElementById('invWrap'), n = document.getElementById('invNote'); if (w) w.hidden = false; if (n) n.remove(); }
     };
     if (!reg) { go.textContent = '登入中…'; api('login', {name:name, pin:pin}).then(done); return; }
     go.textContent = '準備中…';
@@ -453,7 +459,7 @@ function showPrep(id){
 /* =================== CODEX =================== */
 function showCodex(tab){
   stopGame();
-  document.body.style.overflow = '';
+  document.body.style.overflow = ''; document.documentElement.classList.remove('lock');
   var natives = ['magpie','barbet','wuto','spoonbill','egret','leopard','turtle','snake','fish','frog'];
   var invs = ['myna','robin','hwt','dog','iguana','slider','ant','snail','pleco','ibis','toad','bullfrog','snakehead'];
   var list = tab==='native' ? natives : invs;
@@ -493,7 +499,7 @@ var G = null, rafId = 0, lastTs = 0, uid = 0;
 
 function startGame(L){
   closeModal();
-  document.body.style.overflow = 'hidden';
+  document.body.style.overflow = 'hidden'; document.documentElement.classList.add('lock');
   window.scrollTo(0,0);
   G = {
     L:L, t:0, energy:50, bio:100, meter:30, speed:1, paused:false, over:false,
@@ -1081,17 +1087,33 @@ function endGame(win, reason){
 /* test hook (used only by automated checks) */
 window.__island = { get G(){ return G; }, startLevel:function(i){ var L=LEVELS[i-1]; deck={level:i, natives:L.rec.natives.slice(), skills:L.rec.skills.slice()}; startGame(L); }, useCard:function(id,r,c){ return useCard(id,r,c); }, update:function(dt){ update(dt); render(); } };
 
+/* 連線碼與邀請碼可以放在網址裡（?c=…&i=… 或舊版的 #c=…）。
+ * 連上之後網址會保留 ?c=，iPhone「加入主畫面」時才會一起帶過去（主畫面 App 的儲存空間跟 Safari 是分開的）。 */
+function urlParam(name){
+  var re = new RegExp('[?&#]' + name + '=([^&#]*)'), m = location.search.match(re) || location.hash.match(re);
+  if (!m) return '';
+  try { return decodeURIComponent(m[1].replace(/\+/g, ' ')); } catch(e) { return ''; }
+}
+function keepCodeInUrl(){
+  var id = (API.match(GAS_RE) || [])[1]; if (!id) return;
+  var inv = lsGet('island-invite') || '';
+  var q = '?c=' + id + (inv ? '&i=' + encodeURIComponent(inv) : '');
+  if (location.search !== q || location.hash) { try { history.replaceState(null, '', location.pathname + q); } catch(e) {} }
+}
 function boot(){
-  var m = location.hash.match(/[#&]c=([A-Za-z0-9_-]+)/);
-  if (m) {
-    try { history.replaceState(null, '', location.pathname + location.search); } catch(e) {}
-    var url = codeToUrl(m[1]);
-    if (url && url !== API) {
+  var code = urlParam('c'), inv = urlParam('i').trim().slice(0, 40);
+  if (inv) lsSet('island-invite', inv);
+  var url = code ? codeToUrl(code) : '';
+  if (url && url !== API) {
+    showHome();
+    connectWith(url).then(function(okk){
       showHome();
-      connectWith(url).then(function(okk){ showHome(); if (okk) { if (!SESSION) showAuth('login'); } else tipHome('連線連結無法使用，請向老師確認。'); });
-      return;
-    }
+      if (okk) { keepCodeInUrl(); if (!SESSION) showAuth(lsGet('island-invite') ? 'register' : 'login'); }
+      else tipHome('連線連結無法使用，請向老師確認。');
+    });
+    return;
   }
+  keepCodeInUrl();
   showHome();
   if (!save.seenRules) { save.seenRules = true; persist(); showHowTo(); }
   else if (SESSION && API) api('load', {token:SESSION.token}).then(function(r){
