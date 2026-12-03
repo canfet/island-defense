@@ -290,15 +290,44 @@ function showHome(){
      '<div class="rule"><b>2. 先保資源再輸出</b>開場先放五色鳥、黑面琵鷺賺能量，後面才擋得住大軍。</div>'+
      '<div class="rule"><b>3. 善用人類支援卡</b>遇到有毒的海蟾蜍或一大群綠鬣蜥，別硬碰硬，呼叫移除團隊！</div>'+
    '</div>'+
-   '<div class="row-actions"><button class="btn sun" id="toCodex">📖 生態圖鑑（'+save.codex.length+' / '+Object.keys(CODEX).length+'）</button><button class="btn" id="howto">怎麼玩？</button>'+(API?'<button class="btn" id="toBoard">🏆 排行榜</button>':'')+'</div>'+
+   '<div class="row-actions"><button class="btn sun" id="toCodex">📖 生態圖鑑（'+save.codex.length+' / '+Object.keys(CODEX).length+'）</button><button class="btn" id="howto">怎麼玩？</button>'+(API?'<button class="btn" id="toBoard">🏆 排行榜</button>':'')+(isStandalone()?'':'<button class="btn primary" id="toInstall">📲 安裝成 App</button>')+'</div>'+
    '<div class="slogan">不棄養・不放生・不餵食</div>'+
   '</div></div>';
   app.querySelectorAll('.lvl').forEach(function(b){ b.addEventListener('click', function(){ var id=+b.dataset.lvl; if (!unlocked(id)) { b.classList.add('shake'); setTimeout(function(){b.classList.remove('shake');},300); return; } showPrep(id); }); });
   document.getElementById('toCodex').onclick = function(){ showCodex('native'); };
   document.getElementById('howto').onclick = showHowTo;
   var tb = document.getElementById('toBoard'); if (tb) tb.onclick = function(){ showBoard(1); };
+  var ti = document.getElementById('toInstall'); if (ti) ti.onclick = showInstall;
   bindAcct();
   flushPending();
+}
+
+/* ---------- 安裝成 App（PWA） ---------- */
+var installPrompt = null;
+window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); installPrompt = e; });
+window.addEventListener('appinstalled', function(){ installPrompt = null; var b = document.getElementById('toInstall'); if (b) b.remove(); });
+function isStandalone(){ return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; }
+function isIOS(){ return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+function showInstall(){
+  if (installPrompt) {
+    var pr = installPrompt; installPrompt = null;
+    pr.prompt();
+    if (pr.userChoice) pr.userChoice.then(function(c){ if (c && c.outcome === 'accepted') { var b = document.getElementById('toInstall'); if (b) b.remove(); } });
+    return;
+  }
+  var conn = API ? '<div class="real">這台裝置已經連上雲端，連線碼記在網址裡，安裝後打開就是連線好的狀態。</div>' : '';
+  var body;
+  if (isIOS()) {
+    var notSafari = /CriOS|FxiOS|EdgiOS|Line\/|FBAN|Instagram/.test(navigator.userAgent);
+    body = (notSafari ? '<div class="warn">建議先用 <b>Safari</b> 打開這個網頁再安裝。</div>' : '')+
+      '<ol class="steps"><li>按畫面下方（iPad 在右上角）的 <b>分享</b> 按鈕 <span class="ico">⬆︎</span></li><li>往下滑，選 <b>加入主畫面</b></li><li>右上角按 <b>新增</b>，主畫面就會出現「島嶼防線」</li></ol>';
+  } else {
+    body = '<ol class="steps"><li><b>Android 手機／平板（Chrome）</b>：按右上角 <b>⋮</b> → <b>安裝應用程式</b> 或 <b>加到主畫面</b></li>'+
+      '<li><b>電腦（Chrome、Edge）</b>：按網址列右邊的 <b>安裝</b> 圖示，或選單裡的「安裝島嶼防線」</li>'+
+      '<li><b>Mac 的 Safari</b>：選單列 <b>檔案</b> → <b>加入 Dock</b></li></ol>';
+  }
+  openModal('<h2>📲 安裝成 App</h2><p>安裝後會出現在主畫面，打開就是全螢幕，沒有網路也能以訪客模式玩。</p>'+body+conn+'<button class="btn primary" id="mOk">知道了</button>');
+  document.getElementById('mOk').onclick = closeModal;
 }
 
 function acctBar(){
@@ -1101,6 +1130,7 @@ function keepCodeInUrl(){
   if (location.search !== q || location.hash) { try { history.replaceState(null, '', location.pathname + q); } catch(e) {} }
 }
 function boot(){
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) { try { navigator.serviceWorker.register('sw.js'); } catch(e) {} }
   var code = urlParam('c'), inv = urlParam('i').trim().slice(0, 40);
   if (inv) lsSet('island-invite', inv);
   var url = code ? codeToUrl(code) : '';

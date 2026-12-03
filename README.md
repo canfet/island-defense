@@ -13,6 +13,7 @@
 - 人類活動事件：隨意餵食流浪動物、不當宗教放生
 - 生態圖鑑 23 種：原生種的棲地與小知識，外來種的原生地、來台原因與影響
 - 電腦、平板、手機都能玩，支援拖曳或「先點卡、再點格子」
+- 可以安裝成 App（PWA）：iPhone／iPad 用 Safari「加入主畫面」，Android 與電腦用 Chrome、Edge 的「安裝」；安裝後全螢幕開啟，沒有網路也能以訪客模式玩
 - 帳號登入（暱稱＋4 位數密碼），成績上傳到 Google 試算表、排行榜；沒連線也能以訪客模式遊玩
 
 ## 檔案
@@ -20,6 +21,7 @@
 | 檔案 | 內容 |
 | --- | --- |
 | `index.html`、`style.css`、`game.js` | 遊戲網頁 |
+| `manifest.webmanifest`、`sw.js`、`icon-*.png` | 安裝成 App 用的設定、離線快取與圖示 |
 | `config.js` | 設定檔（伺服器網址刻意留空，改用連線連結） |
 | `apps-script/Code.gs` | 後端程式，貼到 Google 試算表的 Apps Script |
 | `tests/` | 後端自動測試（`node --test tests/*.test.mjs`） |
