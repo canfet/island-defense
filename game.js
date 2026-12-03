@@ -473,6 +473,8 @@ function showHowTo(){
 /* =================== PREP =================== */
 var deck = {natives:[], skills:[]};
 function showPrep(id){
+  stopGame();
+  document.body.style.overflow = ''; document.documentElement.classList.remove('lock');
   var L = LEVELS[id-1];
   if (!deck.level || deck.level !== id) deck = {level:id, natives:L.rec.natives.slice(), skills:L.rec.skills.slice()};
   var types = [];

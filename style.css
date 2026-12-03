@@ -319,3 +319,12 @@ a{color:var(--sea)}
 .steps{margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:8px;line-height:1.6}
 .steps .ico{display:inline-block;border:1.5px solid currentColor;border-radius:6px;padding:0 5px;font-size:13px}
 .tut.top{bottom:auto;top:8px}
+/* 手機直立：手牌排成兩列全部看得到，不用左右滑（卡牌要拖曳，所以不能靠滑動捲動） */
+@media (orientation:portrait) and (max-width:700px){
+  .hand{flex-wrap:wrap;justify-content:center;overflow:visible;gap:5px;padding:4px 0 6px}
+  .card{box-sizing:border-box;width:calc((100% - 25px) / 6);min-width:0;padding:4px 1px 3px;border-width:2px}
+  .card .tok{width:34px;height:34px;font-size:19px;border-width:2px}
+  .card .nm{font-size:10px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  .card .cs{font-size:10px}
+  .card .dots{font-size:10px;gap:1px}.card .dots i{padding:1px}
+}
